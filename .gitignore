@@ -4,7 +4,8 @@ ai-worklog.db*
 .ingest-digests.log
 .DS_Store
 dist/
+# public repository: _plans/ stays out of git
 _plans/
+_res/
 websquadesign.md
-docs/plans/
 presence.log

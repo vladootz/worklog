@@ -33,7 +33,8 @@ DOM layer are all hand-rolled on purpose.
 | `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. |
 | `public/settings.html`, `settings.js` | The `/settings` page: tabbed (one tab today — project mappings), built so a new setting is a new panel. Self-contained on purpose (no bundler); re-declares `esc`/`announce`/`getJSON`. |
 | `ai-worklog.db` | SQLite. Gitignored. Your permanent archive — Claude Code deletes transcripts after `cleanupPeriodDays`. |
-| `_plans/`, `docs/plans/` | Blueprints. Read the newest before starting related work. |
+| `_plans/` | Blueprints. Read the newest before starting related work. Never committed: this repository is public. |
+| `_res/` | Task resources and temporary files. Never committed. |
 
 ## Running it
 
