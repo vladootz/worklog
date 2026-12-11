@@ -27,7 +27,7 @@ DOM layer are all hand-rolled on purpose.
 | `lib/Presence.php` | Reads `presence.log` into `presence_samples` (byte offset in setting `presence_offset`); answers `covered()` and `away()`. |
 | `bin/presence` | Sampler: `sample` (launchd runs it every 60 s), `install`, `uninstall`, `status`. LaunchAgent label `com.ai-worklog.presence`. |
 | `presence.log` | `<epoch> <idle_seconds> <zone>` per minute (older lines have no zone). Personal data: gitignored, outside `public/`, refused by `archive.sh`. |
-| `lib/TimesterExport.php` | Timester sync file: one entry per merged work block, real start/end, `tz` = zone at block start, the day's digest as description, skips projects whose dirs are all `auto = 1`. `sync()` = first day → today + `source: "ai-worklog"`/`through`; `/api/export/timester` always returns it. |
+| `lib/TimesterExport.php` | Timester sync file: one entry per merged work block, real start/end, `tz` = zone at block start, the day's digest as description, skips projects whose dirs are all `auto = 1`. `sync()` = first day → today + `source: "ai-worklog"`/`through`; `/api/export/timester` always returns it. `skipped()` (same rule, `unmappedIds()`) feeds `/api/export/skipped`, which the Export dialog lists. |
 | `lib/TimesterReplace.php`, `bin/timester-replace` | Rebuild a timester backup so every `ai-worklog` entry equals a fresh export (after renames/client changes). Reads a backup, writes a new file, never touches timester. |
 | `public/index.php` | Front controller. `/api/*` JSON; `/settings` and `/` serve their HTML; everything else static. |
 | `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. |
@@ -181,6 +181,12 @@ Under Laravel Herd the repo serves at **https://worklog.test** with no `serve.sh
   watermark never re-ingests it and the old project keeps the time. A full re-ingest (delete
   `ingest_state` rows and the `opencode_watermark` setting) picks it up. Deleting the
   `events_backfilled` setting does both on the next run.
+- **pi `usage` entries are not activity.** pi's default `cacheWarming: "idle"` writes one about
+  every 4 min for up to 30 min after the last turn. `PiSource` adds their tokens and cost but makes
+  no event of them; as events they stretched an idle session's blocks. Re-ingest pi after a rule
+  change: delete its `ingest_state` rows (`path LIKE '<home>/.pi/agent/sessions/%'`).
+- **`PiSource` reads only `settings.json` `sessionDir`**, not `PI_CODING_AGENT_SESSION_DIR`: ingest
+  runs from `bin/worklog` and the web Refresh button, which do not get your shell's environment.
 
 ## Before saying a change is done
 

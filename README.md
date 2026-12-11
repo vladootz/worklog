@@ -164,7 +164,7 @@ timester with the option that replaces all data.
 
 ## How time is computed
 
-Ingest reads the time of every message and tool event from the Claude Code JSONL files (subagents included), the opencode database, and pi JSONL files. It keeps each event in the `events` table, with a flag on the prompts that you typed.
+Ingest reads the time of every message and tool event from the Claude Code JSONL files (subagents included), the opencode database, and pi JSONL files. It keeps each event in the `events` table, with a flag on the prompts that you typed. Pi keeps its prompt cache warm for up to 30 minutes after a turn. Those refresh entries add to the cost, but they are not events, so an idle pi session does not count as work.
 
 Events less than 15 minutes apart merge into one work block. Each block stores the threshold that made it, so past numbers never change silently. A block with one event counts as 60 seconds. Without presence data, agent run time counts as work, also when you are away.
 
@@ -222,7 +222,7 @@ Ignored projects disappear from all views and exports.
 
 ## Export to timester
 
-The **Export** button downloads your whole tracked history, whatever range the dashboard shows. Projects still marked **unmapped** (every directory still `auto`) are left out until you confirm them in **Project mappings** (`/settings`); a sync removes their earlier entries from timester until then. Each work block becomes one time entry, with its real start and end time and the time zone where you worked. The digest of that day is its description. The file uses the schema of timester (the billing tool of the author) and carries a `source: "ai-worklog"` marker. It is plain JSON, so you can adapt it to your own tool.
+The **Export** button downloads your whole tracked history, whatever range the dashboard shows. Projects still marked **unmapped** (every directory still `auto`) are left out until you confirm them in **Project mappings** (`/settings`); a sync removes their earlier entries from timester until then. The Export dialog lists these projects with their hours. Each work block becomes one time entry, with its real start and end time and the time zone where you worked. The digest of that day is its description. The file uses the schema of timester (the billing tool of the author) and carries a `source: "ai-worklog"` marker. It is plain JSON, so you can adapt it to your own tool.
 
 To bring it into timester:
 
