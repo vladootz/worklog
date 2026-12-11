@@ -1,5 +1,5 @@
 <?php
-// CLI entry point: incremental ingest of Claude Code + opencode session data,
+// CLI entry point: incremental ingest of Claude Code, opencode and pi session data,
 // git commits, and Ollama digests into ai-worklog.db. Never run from the web.
 
 if (PHP_SAPI !== 'cli') {
@@ -14,6 +14,7 @@ require __DIR__ . '/lib/Presence.php';
 require __DIR__ . '/lib/Zones.php';
 require __DIR__ . '/lib/ClaudeSource.php';
 require __DIR__ . '/lib/OpencodeSource.php';
+require __DIR__ . '/lib/PiSource.php';
 require __DIR__ . '/lib/GitCommits.php';
 require __DIR__ . '/lib/Api.php';
 require __DIR__ . '/lib/Ollama.php';
@@ -40,7 +41,7 @@ $usage = 'usage: php ingest.php [option]...';
 $args = array_slice($argv, 1);
 if (array_intersect($args, ['-h', '--help']) !== []) {
     echo "$usage\n\n"
-        . "Reads Claude Code and opencode sessions, git commits and presence.log into\n"
+        . "Reads Claude Code, opencode and pi sessions, git commits and presence.log into\n"
         . "ai-worklog.db. Then a local Ollama model writes the deliverable digests for the\n"
         . "last {$config->digestDays} days. With no option, one run does both.\n\n";
     foreach ($options as $name => [$value, $line]) {
@@ -124,6 +125,11 @@ if (!isset($opts['digests-only'])) {
     $ocStats = (new OpencodeSource($db, $config))->ingest();
     $db->pdo->commit();
     echo "opencode: {$ocStats['sessions']} sessions ingested, {$ocStats['skipped']} unchanged\n";
+
+    $db->pdo->beginTransaction();
+    $piStats = (new PiSource($db, $config))->ingest();
+    $db->pdo->commit();
+    echo "pi: {$piStats['sessions']} sessions ingested, {$piStats['skipped']} unchanged\n";
 
     $db->pdo->beginTransaction();
     $gitStats = (new GitCommits($db, $config))->ingest();
