@@ -5,6 +5,7 @@ class Config
     public string $home;
     public string $claudeProjectsDir;
     public string $opencodeDb;
+    public string $piAgentDir;
     public string $dbPath;
     public string $machine;
     public int $gapMinutes = 15;
@@ -32,6 +33,7 @@ class Config
         $this->home = rtrim((string) (getenv('HOME') ?: '/Users/' . get_current_user()), '/');
         $this->claudeProjectsDir = $this->home . '/.claude/projects';
         $this->opencodeDb = $this->home . '/.local/share/opencode/opencode.db';
+        $this->piAgentDir = $this->home . '/.pi/agent';
         $this->dbPath = dirname(__DIR__) . '/ai-worklog.db';
         $this->presenceLog = dirname(__DIR__) . '/presence.log';
         $this->machine = php_uname('n');
