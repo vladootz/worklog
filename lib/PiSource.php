@@ -175,11 +175,19 @@ class PiSource
                 continue;
             }
 
+            $type = $j['type'] ?? '';
+            // Idle cache warming writes these for up to 30 min after the last turn: cost, not activity.
+            if ($type === 'usage') {
+                if (is_array($j['usage'] ?? null)) {
+                    self::addUsage($j['usage'], $tokensIn, $tokensOut, $cost);
+                }
+                continue;
+            }
+
             if ($entryMs !== null) {
                 $events[] = intdiv($entryMs, 1000);
             }
 
-            $type = $j['type'] ?? '';
             if ($type === 'session_info') {
                 $name = $j['name'] ?? null;
                 $title = (is_string($name) && trim($name) !== '') ? trim($name) : null;
@@ -200,10 +208,7 @@ class PiSource
                     $firstPrompt = self::extractFirstPrompt($msg['content'] ?? null);
                 }
             } elseif ($role === 'assistant' && is_array($msg['usage'] ?? null)) {
-                $u = $msg['usage'];
-                $tokensIn += (int) ($u['input'] ?? 0) + (int) ($u['cacheRead'] ?? 0) + (int) ($u['cacheWrite'] ?? 0);
-                $tokensOut += (int) ($u['output'] ?? 0);
-                $cost += (float) ($u['cost']['total'] ?? 0);
+                self::addUsage($msg['usage'], $tokensIn, $tokensOut, $cost);
             }
         }
         fclose($handle);
@@ -245,6 +250,13 @@ class PiSource
         $this->db->projectIdForDir($dir);
         (new Timeline($this->db, $this->config))->store($sessionId, $dir, $events, $prompts);
         return 'ingested';
+    }
+
+    private static function addUsage(array $u, int &$tokensIn, int &$tokensOut, float &$cost): void
+    {
+        $tokensIn += (int) ($u['input'] ?? 0) + (int) ($u['cacheRead'] ?? 0) + (int) ($u['cacheWrite'] ?? 0);
+        $tokensOut += (int) ($u['output'] ?? 0);
+        $cost += (float) ($u['cost']['total'] ?? 0);
     }
 
     private static function extractFirstPrompt(mixed $content): ?string
