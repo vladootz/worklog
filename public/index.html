@@ -99,7 +99,8 @@
 
 <dialog id="export-dialog" aria-labelledby="export-title">
   <h2 id="export-title">Export to timester</h2>
-  <p class="hint">Your whole history, one entry per work block, in the time zone where you worked. Projects still marked <strong>unmapped</strong> are left out until you confirm them in Project mappings; a sync removes their earlier entries from timester until then. In timester, import it with <strong>Sync from ai-worklog</strong>: it replaces only the ai-worklog entries. Never use Merge with this file.</p>
+  <p class="hint">Your whole history, one entry per work block, in the time zone where you worked. Projects still marked <strong>unmapped</strong> are left out, and a sync removes their earlier entries from timester until you confirm them. In timester, import it with <strong>Sync from ai-worklog</strong>: it replaces only the ai-worklog entries. Never use Merge with this file.</p>
+  <div id="export-skipped" class="hint" hidden></div>
   <div class="dialog-actions">
     <button type="button" id="export-download">Download JSON</button>
     <button type="button" id="export-close">Close</button>

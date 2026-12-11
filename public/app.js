@@ -677,7 +677,21 @@ document.addEventListener('keydown', e => {
 const exportDialog = document.getElementById('export-dialog');
 // The file is always the whole history, not the range on screen: timester's sync
 // import replaces every ai-worklog entry with it.
-document.getElementById('export-btn').addEventListener('click', () => exportDialog.showModal());
+document.getElementById('export-btn').addEventListener('click', () => {
+  exportDialog.showModal();
+  loadSkipped();
+});
+// Names the unmapped projects the file leaves out; on any failure the generic hint stands.
+async function loadSkipped() {
+  const box = document.getElementById('export-skipped');
+  let list = [];
+  try { list = (await getJSON('/api/export/skipped')).projects || []; } catch { list = []; }
+  box.hidden = list.length === 0;
+  box.innerHTML = list.length === 0 ? '' :
+    '<p>Left out until confirmed:</p><ul>'
+    + list.map(p => `<li>${esc(p.name)} (${esc(fmtMins(displayedMinutes(p.seconds)))})</li>`).join('')
+    + '</ul><p><a href="/settings">Confirm them in Project mappings</a></p>';
+}
 document.getElementById('export-close').addEventListener('click', () => exportDialog.close());
 document.getElementById('export-download').addEventListener('click', () => {
   window.location.href = '/api/export/timester';
