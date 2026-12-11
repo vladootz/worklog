@@ -23,16 +23,42 @@ class TimesterExport
     /** Everything tracked, through today (dates where you were). */
     public function sync(): array
     {
+        [$today, $from, $to] = $this->fullRange();
+        return ['source' => self::SOURCE, 'through' => $today] + $this->build($from, $to);
+    }
+
+    /**
+     * Projects sync() leaves out, with their whole-history time, longest first.
+     * @return list<array{name:string, seconds:int}>
+     */
+    public function skipped(): array
+    {
+        [, $from, $to] = $this->fullRange();
+        $unmapped = $this->unmappedIds();
+        $out = [];
+        foreach ($this->api->days($from, $to) as $row) {
+            $id = (int) $row['project_id'];
+            if (isset($unmapped[$id])) {
+                $out[$id] ??= ['name' => $row['project'], 'seconds' => 0];
+                $out[$id]['seconds'] += (int) $row['seconds'];
+            }
+        }
+        usort($out, fn($a, $b) => $b['seconds'] <=> $a['seconds']);
+        return $out;
+    }
+
+    /** @return array{0:string, 1:int, 2:int} today, first day start, today end */
+    private function fullRange(): array
+    {
         $zones = $this->api->zones();
         $today = $zones->dateOf(time());
         $first = $this->api->firstDay() ?? $today;
-        return ['source' => self::SOURCE, 'through' => $today]
-            + $this->build($zones->dayStart($first), $zones->dayEnd($today));
+        return [$today, $zones->dayStart($first), $zones->dayEnd($today)];
     }
 
-    public function build(int $from, int $to): array
+    /** @return array<int, true> */
+    private function unmappedIds(): array
     {
-        $rows = $this->api->days($from, $to); // ignored projects already excluded
         // Project-level unmapped check (all dirs auto=1), so mixed projects still export.
         $unmapped = [];
         foreach ($this->api->projects() as $p) {
@@ -40,6 +66,13 @@ class TimesterExport
                 $unmapped[(int) $p['id']] = true;
             }
         }
+        return $unmapped;
+    }
+
+    public function build(int $from, int $to): array
+    {
+        $rows = $this->api->days($from, $to); // ignored projects already excluded
+        $unmapped = $this->unmappedIds();
 
         $clients = [];
         $clientIds = []; // name => id

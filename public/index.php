@@ -305,6 +305,10 @@ try {
             jsonOut($payload);
             break;
 
+        case $uri === '/api/export/skipped':
+            jsonOut(['projects' => (new TimesterExport($api))->skipped()]);
+            break;
+
         case $uri === '/api/status':
             jsonOut([
                 'last_ingest_at' => (int) ($db->val("SELECT value FROM settings WHERE key = 'last_ingest_at'") ?? 0),
