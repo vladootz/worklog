@@ -33,6 +33,13 @@ class TimesterExport
     public function build(int $from, int $to): array
     {
         $rows = $this->api->days($from, $to); // ignored projects already excluded
+        // Project-level unmapped check (all dirs auto=1), so mixed projects still export.
+        $unmapped = [];
+        foreach ($this->api->projects() as $p) {
+            if ($p['auto'] !== null && (int) $p['auto'] === 1) {
+                $unmapped[(int) $p['id']] = true;
+            }
+        }
 
         $clients = [];
         $clientIds = []; // name => id
@@ -40,6 +47,9 @@ class TimesterExport
         $entries = [];
 
         foreach ($rows as $row) {
+            if (isset($unmapped[(int) $row['project_id']])) {
+                continue;
+            }
             $clientId = null;
             if ($row['client'] !== null && $row['client'] !== '') {
                 if (!isset($clientIds[$row['client']])) {
