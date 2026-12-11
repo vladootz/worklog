@@ -2,7 +2,7 @@
 
 ai-worklog turns the session data of your AI coding assistants into a dashboard of hours and deliverables.
 
-[Claude Code](https://claude.com/claude-code) and [opencode](https://opencode.ai) write detailed session data to disk while you work. ai-worklog reads it: the time of every message and tool call, the session titles, and the git commits that you made during each session. From these facts it shows where your hours went, per project and per client. You start no timers, and you fill in no forms after the fact.
+[Claude Code](https://claude.com/claude-code), [opencode](https://opencode.ai) and [pi](https://shittycodingagent.ai) write detailed session data to disk while you work. ai-worklog reads it: the time of every message and tool call, the session titles, and the git commits that you made during each session. From these facts it shows where your hours went, per project and per client. You start no timers, and you fill in no forms after the fact.
 
 ai-worklog has no dependencies, by design: PHP 8.2, SQLite, and plain JavaScript, CSS and SVG. It uses no Composer, no npm and no CDN. Everything runs and stays on your machine.
 
@@ -13,8 +13,8 @@ ai-worklog has no dependencies, by design: PHP 8.2, SQLite, and plain JavaScript
 You need:
 
 - PHP 8.2 or later with `pdo_sqlite`. Both come with `brew install php`.
-- macOS or Linux, where Claude Code or opencode write their data.
-- At least one data source: Claude Code sessions in `~/.claude/projects`, or the opencode database at `~/.local/share/opencode/opencode.db` (ai-worklog opens it read-only).
+- macOS or Linux, where Claude Code, opencode or pi write their data.
+- At least one data source: Claude Code sessions in `~/.claude/projects`, the opencode database at `~/.local/share/opencode/opencode.db` (ai-worklog opens it read-only), or pi sessions in `~/.pi/agent/sessions`.
 - Optional: [Ollama](https://ollama.com) with `qwen3:14b`, for the daily deliverable bullets. Everything else works without it.
 
 Get the code:
@@ -51,7 +51,7 @@ Each command prints the text in this section when you give it `-h` or `--help`. 
 ```
 usage: php ingest.php [option]...
 
-Reads Claude Code and opencode sessions, git commits and presence.log into
+Reads Claude Code, opencode and pi sessions, git commits and presence.log into
 ai-worklog.db. Then a local Ollama model writes the deliverable digests for the
 last 30 days. With no option, one run does both.
 
@@ -164,7 +164,7 @@ timester with the option that replaces all data.
 
 ## How time is computed
 
-Ingest reads the time of every message and tool event from the Claude Code JSONL files (subagents included) and from the opencode database. It keeps each event in the `events` table, with a flag on the prompts that you typed.
+Ingest reads the time of every message and tool event from the Claude Code JSONL files (subagents included), the opencode database, and pi JSONL files. It keeps each event in the `events` table, with a flag on the prompts that you typed.
 
 Events less than 15 minutes apart merge into one work block. Each block stores the threshold that made it, so past numbers never change silently. A block with one event counts as 60 seconds. Without presence data, agent run time counts as work, also when you are away.
 

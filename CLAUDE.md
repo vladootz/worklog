@@ -1,6 +1,6 @@
 # ai-worklog — project context
 
-Local-only time & deliverables dashboard. It reads the session data Claude Code and opencode
+Local-only time & deliverables dashboard. It reads the session data Claude Code, opencode and pi
 already write to disk, reconstructs work blocks from event timestamps, and turns them into
 per-project / per-client hours plus AI-written deliverable bullets.
 
@@ -19,7 +19,7 @@ DOM layer are all hand-rolled on purpose.
 | `lib/Config.php` | Every tunable: port, gap threshold, presence idle/bridge minutes, Ollama URL/model, `digestDays`, source paths. There is deliberately no config file format. |
 | `lib/Db.php` | Thin PDO wrapper. `q()` rows, `one()` row, `val()` scalar, `exec()` write — all take bound params. |
 | `lib/Api.php` | All read logic: `summary()`, `days()`, `timeseries()`, `projects()`, `digestsRange()`, `windows()` (projects per fixed window ending today), plus the interval-union maths. |
-| `lib/ClaudeSource.php`, `lib/OpencodeSource.php`, `lib/GitCommits.php` | Ingest sources. |
+| `lib/ClaudeSource.php`, `lib/OpencodeSource.php`, `lib/PiSource.php`, `lib/GitCommits.php` | Ingest sources. |
 | `lib/Digests.php` | Ollama digest generation, cached by `inputs_hash`. |
 | `lib/Coalesce.php` | Event timestamps → work blocks. `blocks()` is the plain gap rule; `presenceBlocks()` adds `fill` and cuts away time. Pure maths — the web layer loads it too, for `Coalesce::subtract()`. |
 | `lib/Timeline.php` | Writes a session's raw `events` and its blocks. `writeBlocks()` picks the rule: plain when the session has no presence samples, presence otherwise. |
