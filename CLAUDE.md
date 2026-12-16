@@ -61,7 +61,7 @@ options and stops at the first stray word, which once turned `bin/worklog --help
 In `ingest.php` the `$options` table drives `getopt()`, `checkArgs()` and `--help`: add a flag there.
 `bin/worklog` takes only the every-pass flags and refuses the one-time ones with a pointer to `php ingest.php`.
 
-Under Laravel Herd the repo serves at **https://worklog.test** with no `serve.sh`.
+Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.sh`.
 `LocalValetDriver.php` pins the docroot to `public/`, which is what keeps `ai-worklog.db`,
 `lib/` and `ingest.php` off the web.
 
