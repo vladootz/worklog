@@ -15,7 +15,7 @@ You need:
 - PHP 8.2 or later with `pdo_sqlite`. Both come with `brew install php`.
 - macOS or Linux, where Claude Code, opencode or pi write their data.
 - At least one data source: Claude Code sessions in `~/.claude/projects`, the opencode database at `~/.local/share/opencode/opencode.db` (ai-worklog opens it read-only), or pi sessions in `~/.pi/agent/sessions`.
-- Optional: [Ollama](https://ollama.com) with `qwen3:14b`, for the daily deliverable bullets. Everything else works without it.
+- Optional: an [Ollama](https://ollama.com) server, on this machine or on another one in your network, for the daily deliverable bullets. Set its address and model in `lib/Config.php`. Everything else works without it.
 
 Get the code:
 

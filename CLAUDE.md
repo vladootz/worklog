@@ -230,8 +230,10 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   often *is* prompt text. `looksLikePrompt()` in `app.js` filters it; commits rank above it.
 - `Config::digestDays` must cover the dashboard's default range (currently both 30), or visible
   days can never have a digest.
-- Ollama being down is not an error — digests are skipped and everything else works.
-- **Keep `'think' => false` in `lib/Ollama.php`.** `qwen3:14b` is a reasoning model; with thinking on it
+- Ollama being down is not an error — digests are skipped and everything else works. The server is
+  the Mac mini over Tailscale (`Config::$ollamaUrl`), with the model opencode and pi use; this laptop
+  runs no Ollama.
+- **Keep `'think' => false` in `lib/Ollama.php`.** The digest models reason; on `qwen3:14b` with thinking on it
   spent 82s / 261 eval tokens on a prompt that takes 3.2s / 27 tokens with it off, which pushed most digests
   past the curl timeout. Measured, not guessed.
 - **Never swallow a failed generation.** `Digests::run()` counts and logs failures; a run that reports only

@@ -11,8 +11,9 @@ class Config
     public int $gapMinutes = 15;
     public int $minBlockSeconds = 60;
     public int $port = 8111;
-    public string $ollamaUrl = 'http://localhost:11434';
-    public string $ollamaModel = 'qwen3:14b';
+    // The Ollama server on the Mac mini (Tailscale), the same model opencode and pi use.
+    public string $ollamaUrl = 'http://100.123.42.12:11434';
+    public string $ollamaModel = 'qwen4:35b-a3b-nvfp4';
     // Must cover the dashboard's default range (last 30 days), or days 15-30 are
     // visible with no digest and the UI has nothing to show in "Delivered".
     // Widening is cheap at rest: Digests::run() hashes each project-day's inputs and
