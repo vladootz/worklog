@@ -30,8 +30,11 @@ DOM layer are all hand-rolled on purpose.
 | `lib/TimesterExport.php` | Timester sync file: one entry per merged work block, real start/end, `tz` = zone at block start, the day's digest as description, skips projects whose dirs are all `auto = 1`. `sync()` = first day → today + `source: "ai-worklog"`/`through`; `/api/export/timester` always returns it. `skipped()` (same rule, `unmappedIds()`) feeds `/api/export/skipped`, which the Export dialog lists. |
 | `lib/TimesterReplace.php`, `bin/timester-replace` | Rebuild a timester backup so every `ai-worklog` entry equals a fresh export (after renames/client changes). Reads a backup, writes a new file, never touches timester. |
 | `public/index.php` | Front controller. `/api/*` JSON; `/settings` and `/` serve their HTML; everything else static. |
-| `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. |
-| `public/settings.html`, `settings.js` | The `/settings` page: tabbed (one tab today — project mappings), built so a new setting is a new panel. Self-contained on purpose (no bundler); re-declares `esc`/`announce`/`getJSON`. |
+| `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. `app.js` loads the data and renders the readouts, the filters and the work log. `charts.js` draws the bar chart. `style.css` holds only worklog rules. Both pages link the stylesheets in this order: `/vendor/kit/kit.css`, `/vendor/kit/tokens/worklog.css`, `/style.css`. |
+| `public/instruments.js` | The instruments: the leverage gauge, the readout tween, the rhythm heatmap and one day tape per work-log day. It draws on the `worklog:render` and `worklog:days` events. |
+| `public/fx.js` | Page behaviour on both pages: calm, paused, ambient, the keyboard map, the help dialog, the row cursor, the `read` stamp, the title and the favicon. |
+| `public/vendor/kit/` | A synced copy of the shared UI kit: `kit.css`, the brand files, `kit.js` (not loaded) and the JetBrains Mono font. Never edit it by hand. Change the kit in `~/projects/kit`, then run `bin/kit sync` there. |
+| `public/settings.html`, `settings.js` | The `/settings` page: tabbed (one tab today — project mappings), built so a new setting is a new panel. Self-contained on purpose (no bundler); re-declares `esc`/`announce`/`getJSON`. It also loads `fx.js`. |
 | `ai-worklog.db` | SQLite. Gitignored. Your permanent archive — Claude Code deletes transcripts after `cleanupPeriodDays`. |
 | `_plans/` | Blueprints. Read the newest before starting related work. Never committed: this repository is public. |
 | `_res/` | Task resources and temporary files. Never committed. |
@@ -97,22 +100,110 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
 
 ## UI conventions
 
-- **The UI is monochrome. Colour is reserved for data.** There is no chromatic accent token;
-  selected states use `--selected-bg` / `--selected-line` plus font weight. The only saturated
-  colours on the page are `PALETTE` and `OTHER_COLOR` in `charts.js`.
-- Contrast is a hard requirement: text tokens ≥ 4.5:1, `--line-control` and chart fills ≥ 3:1,
-  against `--bg`, `--panel` **and** `--raised`. Ratios are recorded in `public/style.css`.
-- `--line` is a decorative hairline only. **Every interactive border uses `--line-control`.**
-- Selection and state must never be conveyed by colour alone — pair it with weight, text or
-  strike-through.
+- **One accent for chrome, the palette for data.** The chrome uses one warm-lume accent, `--accent`:
+  selected chips, focus rings, the gauge, the tapes, the rhythm cells and the chart's mean, weekend and
+  today marks. The chart series use `PALETTE` and `OTHER_COLOR` in `charts.js`. State colours come from
+  the state tokens only (`--busy` for the tape's now mark and the gauge's over-scale note,
+  `--danger` for errors).
+- **Tokens.** The 23 brand tokens come from the brand file, `public/vendor/kit/tokens/worklog.css`
+  (in the kit: `dist/tokens/worklog.css`). `style.css` `:root` sets only the worklog tokens `--control`,
+  `--chart-grid` and `--raised`. Never set a brand token in `style.css`; change the brand file in the kit.
+- **The `k-` class contract.** The kit owns every component with a `k-` class. A modifier is `is-<word>`
+  and goes only on an element that also has a `k-` class (`k-chip is-on`, `k-badge is-warn`,
+  `k-btn is-primary`, `k-chip legend-item is-off`). The kit rules sit in CSS layers and `style.css` is
+  unlayered, so a worklog rule always wins. A new shared component goes into the kit, not into `style.css`.
+- **Worklog-only classes** stay unprefixed in `style.css`: `.skip-link .panel .overview .hero .windows
+  .window .window-* .chart-section .chart-head .chart-row .chart-main .legend .rhythm .rhythm-* .ledger
+  .table-scroll .day-head .day-tape .tape .tape-* .day-row .detail .detail-inner .detail-delivered
+  .disclosure .chev .time .cross-filter .drill-bar .show-more-host .readout .date-inputs .project-filter
+  .project-options .mapping-* .save-state .inline-check .dialog-actions .sk-* .gauge-* .chart-*`, plus
+  every `#id`. These worklog states use `is-` without a `k-` class on the element: `.is-cursor` on
+  `tr.day-row`, `.is-hot` on `.tape-seg`, `.is-rising` on `svg.chart`, and the body classes below.
+- Contrast is a hard requirement: text tokens ≥ 4.5:1, `--control` and chart fills ≥ 3:1,
+  against `--bg`, `--surface` **and** `--raised`. Ratios are recorded in `public/style.css`.
+- `--line` is a decorative hairline only. **Every interactive border uses `--control`.** The kit draws
+  control borders in `--line`, which is too faint, so `style.css` sets `--control` on `.k-field`,
+  `.k-chip`, `.k-btn`, `.k-tab` and the project-filter summary.
+- Selection and state must never be conveyed by colour alone. Chips pair `is-on` with `aria-pressed`,
+  tabs pair the accent underline with `aria-selected` and weight, hidden legend items are struck through.
 - Everything interactive must be keyboard-operable and carry an accessible name. Announce async
   work through `announce()`, which writes to the page-level `#sr-status` region (one per page:
   dashboard and `/settings` each own one). The settings page also has a list-scoped region
   (`#mapping-count`) plus a `.save-state` per row — scoped regions are fine; a second
   *page-level* one is not.
 - All interpolated API data goes through `esc()` (`app.js`) or `escHtml()` (`charts.js`).
-  No inline `on*` attributes, no `eval`.
+  `instruments.js` uses the `esc()` of `app.js`. No inline `on*` attributes, no `eval`.
 - Query params are untrusted: validate, drop what fails, never echo back.
+
+### Motion
+
+- **Motion means data.** Something moves only when data arrives or work runs: the readout tween
+  (500 ms), the chart rise, the gauge needle and arc. These run once per render.
+- **Two loops only:** the loading sweep (`body.is-loading .chart-section::before`) and the kit skeleton
+  pulse (`.k-sk`, first load only). Timers write text or one attribute, never an animation: the `read`
+  stamp every 30 s, the tape's now mark every 60 s, the title while digests are pending every 10 s.
+- **Reduced motion** (`prefers-reduced-motion: reduce`) stops every animation and transition.
+  **Calm** stops the sweep, the rise, the tween, the gauge transitions and the skeleton pulse.
+  **Paused** holds every animation while the tab is hidden.
+- **The idle page has zero running animations.**
+
+### Body classes
+
+| Class | Set by | Meaning |
+| --- | --- | --- |
+| `calm` | `fx.js`, from `localStorage['worklog.calm'] === '1'` | No graticule, no rise, no sweep, no tween, still favicon. |
+| `ambient` | `fx.js`, after 5 min without pointer, key, wheel or touch input | Dims the bar, the windows panel and the work log to .3. Any input removes it. |
+| `paused` | `fx.js`, on `visibilitychange` | The tab is hidden; animations hold. |
+| `is-loading` | `app.js` `load()` | The three API reads run; the chart sweep runs. |
+| `is-refreshing` | `app.js` `refresh()` | An ingest runs; the hero, chart and table dim. |
+
+### Events
+
+`app.js` dispatches these on `document`. `instruments.js` and `fx.js` listen.
+
+| Event | `detail` | When |
+| --- | --- | --- |
+| `worklog:loading` | none | `load()` starts, before the fetches. |
+| `worklog:render` | `{ sum, days, series, first }` | After `renderHero`, `renderDays` and `renderChart`. `first` is true on the first render only. |
+| `worklog:days` | `{ groups }`: the visible `[{ date, items: [{ r, i }] }]` | At the end of every `paintDays()`. |
+| `worklog:ingest` | `{ state: 'start' \| 'done' \| 'failed' }` | At the start and the end of `refresh()`. |
+
+### Scripts and globals
+
+The dashboard loads classic scripts in this order: `charts.js`, `app.js`, `instruments.js`, `fx.js`.
+The settings page loads `settings.js`, then `fx.js`. Later scripts use these globals of `app.js`:
+`esc`, `fmtDur`, `reducedMotion`, `announce`, `allDayRows`, `toggleDetail`, `pendingDigests`.
+`charts.js` loads first, so it calls `reducedMotion()` at paint time only. `fx.js` checks that each
+element and global exists, because the settings page has none of the dashboard parts.
+
+### Keyboard map
+
+`fx.js` handles every key with one `keydown` listener. The help dialog (`?`) in `public/index.html` is
+the list the user sees; keep it and this map in step.
+
+| Keys | Action |
+| --- | --- |
+| `1` `2` `3` `4` | Date presets: today, this week, this month, last 30 days |
+| `[` `]` | Previous / next period (the range moves by its own length) |
+| `d` `w` `m` | Chart bucket: day, week, month |
+| `r` | Read data |
+| `e` | Export dialog |
+| `/` | Open the project filter and focus its search |
+| `j` `k` | Move the row cursor down / up |
+| `Enter` `o` | Open or close the cursor row |
+| `Esc` | Close the open dialog, else clear the cursor |
+| `g s` | Settings |
+| `g m` | Calm mode |
+| `?` | The help dialog |
+
+Keys do nothing while a field has focus, with Cmd, Ctrl or Alt, or (except `Esc`) while a dialog is
+open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `Esc` do something.
+
+### Test hooks
+
+- `window.__wl = { gauge, tapes, rhythm, tween }`: the draw functions of `instruments.js`.
+- `window.__fx = { toggleCalm, cursor }`: calm and the current cursor row.
+- `window.__ambient = { enter, leave }`: forces ambient on or off without a 5-minute wait.
 
 ## Gotchas
 
@@ -185,6 +276,19 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
   every 4 min for up to 30 min after the last turn. `PiSource` adds their tokens and cost but makes
   no event of them; as events they stretched an idle session's blocks. Re-ingest pi after a rule
   change: delete its `ingest_state` rows (`path LIKE '<home>/.pi/agent/sessions/%'`).
+- **The chart has one Tab stop.** `svg.chart` has `tabindex="0"`; every `.seg` has `tabindex="-1"` and the
+  arrow keys move focus between them (a roving tabindex). Never give a segment `tabindex="0"`: every bar
+  becomes a Tab stop. Focus on the svg goes on to the last focused segment, except on Shift+Tab out of a
+  segment, where that jump would trap the keyboard.
+- **The tape draws in the day's zone.** `drawTapes()` places each block at its hour and minute in the
+  tape's `data-tz` (the day's `tz` from `/api/days`), never in the browser's zone. The rhythm heatmap uses
+  each row's `tz` the same way. With the browser's zone, a travel day draws at the wrong hours.
+- **`is-rising` only on data arrival.** Only `renderChart()` calls `paintChart({ rise: true })`.
+  `repaint()` (legend toggle, drill in and out) does not, or the chart jumps on every click. Calm and
+  reduced motion skip the rise too.
+- **The readout tween keeps the previous value by position.** `renderHero()` rebuilds the `#readouts`
+  elements on every render, so a value kept per element always starts from 0. `tweenNums()` keeps the
+  last target per readout position in `lastValues` and ends on the exact text that `app.js` wrote.
 - **`PiSource` reads only `settings.json` `sessionDir`**, not `PI_CODING_AGENT_SESSION_DIR`: ingest
   runs from `bin/worklog` and the web Refresh button, which do not get your shell's environment.
 
@@ -194,6 +298,12 @@ Run the gate: `php -l` every touched PHP file, `node --check` every touched JS f
 `https://worklog.test` at **1440 and 390** — console clean, no PHP notice in the page, no
 horizontal page scroll, keyboard path intact. Update this file in the same task when a change
 affects anything documented here.
+
+Two more checks for UI work:
+
+- In `~/projects/kit`, run `bin/kit check`. It must print `up to date` for this repo.
+- On the loaded dashboard, with calm off, wait 2 s without input. Then
+  `document.getAnimations().filter(a => a.playState === 'running').length` must be 0.
 
 README's `## Commands` blocks are the verbatim `--help` output of each command, between
 `<!-- help: <cmd> -->` and `<!-- /help -->`. A changed usage text means a changed block, in the

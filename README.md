@@ -158,9 +158,34 @@ timester with the option that replaces all data.
 - Your deliverables come from facts. Ingest stores the git commits and diff stats of each session window. A local Ollama model turns them into 2–4 bullets per project per day.
 - Each directory becomes a project by itself. On the `/settings` page you can merge, rename, assign clients or ignore projects.
 - Hand-made SVG charts show stacked bars per project, by day, week or month, with date presets and project filters.
-- The "Projects worked on" panel sits next to the leverage figure. It lists the projects and hours of the past week, month, 3 months, 6 months, year and 2 years. Each row opens to the full list, with clients.
+- The "Projects worked on" panel sits next to the leverage gauge. It lists the projects and hours of the past week, month, 3 months, 6 months, year and 2 years. Each row opens to the full list, with clients.
 - The billing export holds your whole history as one entry per work block. Each entry has real start and end times and the time zone where you worked. Timester takes it in one sync step.
 - Each rule (gap threshold, deduplication, rounding) is simple enough to defend on an invoice.
+
+## Look
+
+The dashboard is a dark instrument panel with one warm accent colour, a pale "lume" (the glow colour of a watch dial). The accent marks the controls and the instruments; the chart colours mark the projects. The leverage gauge shows project time divided by wall-clock time on a 0 to 4 scale, with three readouts below it: project time, wall clock and the number of projects. Each day in the work log has a tape: a thin 24-hour strip that shows when you worked, in the time zone where you were that day. Point at a project row to light up its blocks on the tape. The rhythm heatmap next to the chart shows your work per weekday and hour for the range. The chart rises once when new data arrives, and it shows the average, the weekends and today. Every action has a key (see [Keys](#keys)). The **calm** button stops the background grid and the motion, and the page remembers it. After 5 minutes without input, the page goes ambient: the header and the lists dim, and the instruments stay bright. Any input wakes it.
+
+## Keys
+
+Press `?` on the dashboard for the same list. Keys do nothing while a text or date field has focus.
+
+| Keys | Action |
+| --- | --- |
+| `1` `2` `3` `4` | Date presets: today, this week, this month, last 30 days |
+| `[` `]` | Previous / next period |
+| `d` `w` `m` | Chart bucket: day, week, month |
+| `r` | Read data |
+| `e` | Export |
+| `/` | Project filter |
+| `j` `k` | Move the row cursor down / up |
+| `Enter` `o` | Open or close the row |
+| `Esc` | Close |
+| `g` `s` | Settings |
+| `g` `m` | Calm mode |
+| `?` | This list |
+
+A two-key chord (`g` then a letter) must finish within one second. On `/settings`, `g m`, `?` and `Esc` work too.
 
 ## How time is computed
 
@@ -212,7 +237,7 @@ The digest window is 30 days, the same as the default range of the dashboard. As
 
 ## Projects and mappings
 
-Every directory becomes a project by itself. The project takes the last part of the directory path as its name and shows an "unmapped" badge. To change the mappings, click the gear icon (**Project mappings**) to open the `/settings` page. There you can:
+Every directory becomes a project by itself. The project takes the last part of the directory path as its name and shows an "unmapped" badge. To change the mappings, click **settings** in the header to open the `/settings` page. There you can:
 
 - Rename a project. Give several directories the same project name to merge them into one project.
 - Assign a client.
@@ -260,7 +285,7 @@ The defaults are in [`lib/Config.php`](lib/Config.php). They are the port (8111)
 Under Herd, nothing runs the 5-minute ingest loop of `bin/worklog`, because Herd only serves the dashboard. For this reason, the dashboard keeps its data fresh from the browser:
 
 - When you open it and the last ingest is more than 5 minutes old, it ingests again.
-- The **Read data** button in the header ingests again at once.
+- The **read** button in the header ingests again at once. The stamp next to it tells when the last ingest ran.
 
 The web layer never ingests in its own process. It starts the command-line `ingest.php` instead, so the CLI-only guard of `ingest.php` still holds. `Config::phpCli()` finds a PHP 8.2 or later binary for this, and the `WORKLOG_PHP` environment variable overrides it.
 
@@ -293,6 +318,20 @@ The archive holds only the files that git tracks. It refuses to build if anythin
 Claude Code deletes transcripts after `cleanupPeriodDays`. You can raise this value in `~/.claude/settings.json`. The author of this repo uses 365.
 
 From the moment ai-worklog ingests a session, `ai-worklog.db` is your permanent archive. Ingest is idempotent (safe to run again): a second run never counts anything twice. The database also keeps the raw event times, so `--recoalesce` can rebuild the blocks after Claude Code deleted the transcripts.
+
+## Files
+
+- `ingest.php`: reads the session data into `ai-worklog.db` and writes the digests. Command line only.
+- `lib/`: the ingest sources, the time maths and the read logic of the API.
+- `bin/`: `worklog`, `presence` and `timester-replace`.
+- `public/index.php`: the web entry point. It answers `/api/*` and serves the two pages.
+- `public/index.html`, `public/app.js`: the dashboard page and its data, filters and work log.
+- `public/charts.js`: the bar chart, drawn by hand in SVG.
+- `public/instruments.js`: the gauge, the readout counters, the rhythm heatmap and the day tapes.
+- `public/fx.js`: the keys, the help dialog, calm, ambient, the read stamp and the tab title, on both pages.
+- `public/settings.html`, `public/settings.js`: the `/settings` page.
+- `public/style.css`: the styles that belong to this app only.
+- `public/vendor/kit/`: a copy of a shared UI kit (styles, colour tokens and the JetBrains Mono font). A sync script from the kit repo writes this copy. Do not edit it by hand.
 
 ## Design notes
 
