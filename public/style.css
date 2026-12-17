@@ -317,7 +317,7 @@ dialog:not([open]) { display: none; }
 .ledger, .windows, .k-bar { transition: opacity 400ms ease; }
 body.ambient .ledger, body.ambient .windows, body.ambient .k-bar { opacity: .3; transition: opacity 400ms ease; }
 body.paused *, body.paused *::before, body.paused *::after { animation-play-state: paused !important; }
-body.calm .chart.is-rising .bucket, body.calm .chart-section::before { animation: none; }
+body.calm .chart.is-rising .bucket, body.calm .chart-section::before, body.calm .k-sk { animation: none; }
 body.calm .gauge-needle, body.calm .gauge-fill { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
