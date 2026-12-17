@@ -287,6 +287,8 @@ Under Herd, nothing runs the 5-minute ingest loop of `bin/worklog`, because Herd
 - When you open it and the last ingest is more than 5 minutes old, it ingests again.
 - The **read** button in the header ingests again at once. The stamp next to it tells when the last ingest ran.
 
+An ingest runs in the background and takes about half a minute. The **read** button shows "reading…" until the new data is in, then the page redraws.
+
 The web layer never ingests in its own process. It starts the command-line `ingest.php` instead, so the CLI-only guard of `ingest.php` still holds. `Config::phpCli()` finds a PHP 8.2 or later binary for this, and the `WORKLOG_PHP` environment variable overrides it.
 
 The time figures refresh while you wait (`--skip-digests`, about 8 seconds). The Ollama digests run in a background pass and appear a moment later. You can still run `php ingest.php` or `bin/worklog` from the command line.

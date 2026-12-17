@@ -255,8 +255,9 @@ try {
             flock($dLock, LOCK_UN);
             fclose($dLock);
             // Built only from server-side constants — no request value reaches the shell.
-            exec('nohup ' . escapeshellarg($config->phpCli()) . ' ' . escapeshellarg($root . '/ingest.php')
-                . ' --digests-only > ' . escapeshellarg($root . '/.ingest-digests.log') . ' 2>&1 &');
+            // No nohup: under PHP-FPM it fails with "can't detach from console" and nothing runs.
+            exec(escapeshellarg($config->phpCli()) . ' ' . escapeshellarg($root . '/ingest.php')
+                . ' --digests-only > ' . escapeshellarg($root . '/.ingest-digests.log') . ' 2>&1 < /dev/null &');
             jsonOut(['ok' => true, 'queued' => true]);
             break;
 
@@ -324,6 +325,9 @@ try {
         case $uri === '/api/ingest' && $_SERVER['REQUEST_METHOD'] === 'POST':
             $php = $config->phpCli();
             $ingest = $root . '/ingest.php';
+            // Probe only: ingest.php takes this lock itself. A 20 s source pass run in-process
+            // hit the PHP-FPM time limit and answered 502, so both phases now run detached and
+            // the page polls /api/status until last_ingest_at moves.
             $lock = fopen($root . '/.ingest.lock', 'c');
             if ($lock === false) {
                 jsonOut(['error' => 'cannot open ingest lock'], 500);
@@ -334,16 +338,13 @@ try {
                 jsonOut(['ok' => true, 'running' => true]); // an ingest is already in progress
                 break;
             }
-            // Phase 1: fast source ingest, synchronous — time stats refresh right away.
-            $out = [];
-            $code = 1;
-            exec(escapeshellarg($php) . ' ' . escapeshellarg($ingest) . ' --skip-digests 2>&1', $out, $code);
             flock($lock, LOCK_UN);
             fclose($lock);
-            // Phase 2: Ollama digests detached in the background; surface on a later refresh.
-            exec('nohup ' . escapeshellarg($php) . ' ' . escapeshellarg($ingest)
-                . ' --digests-only > ' . escapeshellarg($root . '/.ingest-digests.log') . ' 2>&1 &');
-            jsonOut(['ok' => $code === 0, 'exit' => $code, 'message' => trim((string) end($out))]);
+            // Sources first, then the Ollama pass under its own lock; both from server-side constants.
+            $cmd = escapeshellarg($php) . ' ' . escapeshellarg($ingest);
+            exec('sh -c ' . escapeshellarg($cmd . ' --skip-digests; ' . $cmd . ' --digests-only')
+                . ' > ' . escapeshellarg($root . '/.ingest-digests.log') . ' 2>&1 < /dev/null &');
+            jsonOut(['ok' => true, 'started' => true]);
             break;
 
         default:

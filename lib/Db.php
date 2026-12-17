@@ -10,9 +10,9 @@ class Db
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->pdo->exec('PRAGMA foreign_keys = ON');
         $this->pdo->exec('PRAGMA journal_mode = WAL');
-        // Web-triggered ingest can overlap the background digest run; make writers
-        // wait for the lock (up to 5s) instead of failing with "database is locked".
-        $this->pdo->exec('PRAGMA busy_timeout = 5000');
+        // The source pass and the digest pass run detached and overlap; the git phase holds
+        // a write transaction for ~15 s, so writers wait up to 60 s instead of failing.
+        $this->pdo->exec('PRAGMA busy_timeout = 60000');
         $this->migrate();
     }
 

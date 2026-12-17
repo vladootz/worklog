@@ -753,6 +753,20 @@ async function lastDigestAt() {
   catch { return 0; }
 }
 
+async function ingestAt() {
+  try { return (await getJSON('/api/status')).last_ingest_at || 0; }
+  catch { return 0; }
+}
+// The source pass runs detached; last_ingest_at moves when it has written its data.
+async function waitForIngest(before) {
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 2000));
+    if (await ingestAt() > before) return;
+  }
+  throw new Error('the read did not finish in 5 minutes');
+}
+
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
@@ -764,7 +778,10 @@ async function refresh() {
   announce('Reading the latest session data…');
   const digestBefore = await lastDigestAt();
   try {
-    await fetch('/api/ingest', { method: 'POST' });
+    const before = await ingestAt();
+    const res = await fetch('/api/ingest', { method: 'POST' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await waitForIngest(before);
     await reloadAll();
     refreshBtn.textContent = 'read';
     refreshBtn.title = 'Last read at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

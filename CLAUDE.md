@@ -75,6 +75,10 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
    (`POST /api/ingest`, `POST /api/digest/generate`). A call site under `public/` is a bug.
 2. **The web layer never ingests in-process.** It shells out via `Config::phpCli()` so
    `ingest.php`'s CLI-only guard still holds. Override the binary with `WORKLOG_PHP`.
+   `POST /api/ingest` answers at once and runs both passes detached (sources, then digests);
+   the page polls `/api/status` until `last_ingest_at` moves. A synchronous source pass took
+   20 s and hit the PHP-FPM time limit with a 502. Spawn without `nohup`: under PHP-FPM it
+   fails with `can't detach from console` and nothing runs.
 3. **Every state-changing request passes `requireSameOrigin()`**, invoked once before the
    router in `public/index.php` so new routes inherit it. This app has no auth; the guard
    stops cross-origin browsers, it is **not** authentication. Do not expose beyond localhost
@@ -251,6 +255,10 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   and `markPending()` re-applies the disabled "Generating…" button after any repaint in between.
   `watchDigests()` stops on the pending rows, not on `last_digest_at`: a pass already in flight when
   the user clicks ends seconds later and would otherwise cut the watch short.
+- **Two ingest passes overlap by design.** `ingest.php` takes `.ingest.lock` before its first write and
+  `.ingest-digests.lock` for `--digests-only`; a second run prints `already running — skipped`. The git
+  phase holds a write transaction for ~15 s, so `Db` sets `busy_timeout` to 60 s; at 5 s the digest pass
+  died with `database is locked`.
 - `archive.sh` refuses to build if anything database-like (or `presence.log`) is staged. Keep it that way.
 - **No presence samples → the plain rule, byte for byte.** `Timeline::writeBlocks()` sends such sessions
   through `Coalesce::blocks()`; `presenceBlocks()` must also equal it when nothing is covered. History

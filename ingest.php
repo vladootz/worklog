@@ -80,6 +80,12 @@ if (isset($opts['zone']) || isset($opts['zones'])) {
 }
 
 if (!isset($opts['digests-only'])) {
+    // The web trigger runs this detached, so the pass guards itself before its first write.
+    $ingestLock = fopen(__DIR__ . '/.ingest.lock', 'c');
+    if ($ingestLock === false || !flock($ingestLock, LOCK_EX | LOCK_NB)) {
+        echo "ingest: already running — skipped\n";
+        exit(0);
+    }
     // Before the sources: their blocks are coalesced against presence.
     $db->pdo->beginTransaction();
     $pr = Presence::ingestLog($db, $config);
@@ -140,6 +146,8 @@ if (!isset($opts['digests-only'])) {
         settingStamp($db, 'events_backfilled');
     }
     settingStamp($db, 'last_ingest_at');
+    flock($ingestLock, LOCK_UN);
+    fclose($ingestLock);
 }
 
 if (!isset($opts['skip-digests'])) {
