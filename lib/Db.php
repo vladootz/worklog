@@ -122,6 +122,18 @@ SQL);
         }
     }
 
+    // IMMEDIATE takes the write lock up front, where busy_timeout applies. A deferred
+    // transaction that has read and then writes gets "database is locked" at once.
+    public function begin(): void
+    {
+        $this->pdo->exec('BEGIN IMMEDIATE');
+    }
+
+    public function commit(): void
+    {
+        $this->pdo->exec('COMMIT');
+    }
+
     public function q(string $sql, array $params = []): array
     {
         $st = $this->pdo->prepare($sql);

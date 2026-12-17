@@ -87,13 +87,13 @@ if (!isset($opts['digests-only'])) {
         exit(0);
     }
     // Before the sources: their blocks are coalesced against presence.
-    $db->pdo->beginTransaction();
+    $db->begin();
     $pr = Presence::ingestLog($db, $config);
     $sys = Config::systemZone(); // where the Mac is now, for when the sampler is not installed
     if ($sys !== null) {
         Zones::record($db, time(), $sys);
     }
-    $db->pdo->commit();
+    $db->commit();
     echo $pr['newest'] === null
         ? "presence: no samples (bin/presence install)\n"
         : "presence: {$pr['new']} new samples, {$pr['total']} total, newest " . (time() - $pr['newest']) . "s ago\n";
@@ -102,12 +102,12 @@ if (!isset($opts['digests-only'])) {
 if (isset($opts['recoalesce'])) {
     // Sessions with no events (transcript deleted before events were stored) keep their blocks.
     $timeline = new Timeline($db, $config);
-    $db->pdo->beginTransaction();
+    $db->begin();
     $rows = $db->q('SELECT id, dir FROM sessions WHERE id IN (SELECT DISTINCT session_id FROM events)');
     foreach ($rows as $s) {
         $timeline->writeBlocks((int) $s['id'], $s['dir']);
     }
-    $db->pdo->commit();
+    $db->commit();
     echo 'recoalesce: rebuilt blocks for ' . count($rows) . " sessions from stored events\n";
     exit(0);
 }
@@ -122,24 +122,24 @@ if (!isset($opts['digests-only'])) {
         echo "events: backfilling — every session re-ingests once\n";
     }
 
-    $db->pdo->beginTransaction();
+    $db->begin();
     $claudeStats = (new ClaudeSource($db, $config))->ingest();
-    $db->pdo->commit();
+    $db->commit();
     echo "claude: {$claudeStats['sessions']} sessions ingested, {$claudeStats['skipped']} unchanged\n";
 
-    $db->pdo->beginTransaction();
+    $db->begin();
     $ocStats = (new OpencodeSource($db, $config))->ingest();
-    $db->pdo->commit();
+    $db->commit();
     echo "opencode: {$ocStats['sessions']} sessions ingested, {$ocStats['skipped']} unchanged\n";
 
-    $db->pdo->beginTransaction();
+    $db->begin();
     $piStats = (new PiSource($db, $config))->ingest();
-    $db->pdo->commit();
+    $db->commit();
     echo "pi: {$piStats['sessions']} sessions ingested, {$piStats['skipped']} unchanged\n";
 
-    $db->pdo->beginTransaction();
+    $db->begin();
     $gitStats = (new GitCommits($db, $config))->ingest();
-    $db->pdo->commit();
+    $db->commit();
     echo "git: {$gitStats['commits']} commits upserted across {$gitStats['dirs']} repos\n";
 
     if ($backfill) {

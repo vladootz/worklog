@@ -258,7 +258,8 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
 - **Two ingest passes overlap by design.** `ingest.php` takes `.ingest.lock` before its first write and
   `.ingest-digests.lock` for `--digests-only`; a second run prints `already running — skipped`. The git
   phase holds a write transaction for ~15 s, so `Db` sets `busy_timeout` to 60 s; at 5 s the digest pass
-  died with `database is locked`.
+  died with `database is locked`. Write transactions go through `Db::begin()` (`BEGIN IMMEDIATE`): a
+  deferred transaction that has read and then writes gets `database is locked` at once, with no wait.
 - `archive.sh` refuses to build if anything database-like (or `presence.log`) is staged. Keep it that way.
 - **No presence samples → the plain rule, byte for byte.** `Timeline::writeBlocks()` sends such sessions
   through `Coalesce::blocks()`; `presenceBlocks()` must also equal it when nothing is covered. History
