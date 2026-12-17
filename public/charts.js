@@ -241,7 +241,7 @@ function paintChart(opts = {}) {
           : ' — activate to filter the work log to this project and bucket');
       el.setAttribute('aria-label', label);
       const html = `<strong>${escHtml(seg.s.name)}</strong><br>` +
-        `${bucketLabel(bucket)} · ${fmtDur(seg.v)}<br>` +
+        `${escHtml(bucketLabel(bucket))} · ${fmtDur(seg.v)}<br>` +
         `<span style="color:${textMuted}">bucket total ${fmtDur(totals[bi])}</span>` +
         (seg.s.id === -1
           ? `<br><span style="color:${textMuted}">${folded.foldedCount} projects — open</span>`

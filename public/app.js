@@ -362,7 +362,7 @@ function paintDays() {
             <span class="k-sr">Show detail for ${esc(r.project)} on ${esc(r.date)}</span>
           </button>
         </td>
-        <td class="col-date k-sr">${r.date}</td>
+        <td class="col-date k-sr">${esc(r.date)}</td>
         <td data-label="Project">${esc(r.project)}${r.client ? ` <span class="k-muted">· ${esc(r.client)}</span>` : ''}${badge}</td>
         <td class="time" data-label="Time">${fmtDur(r.seconds)}</td>
         <td data-label="Sessions">${r.sessions.length}</td>
@@ -483,13 +483,13 @@ function toggleDetail(tr, row) {
   });
   detail.innerHTML = `<td></td><td colspan="5"><div class="detail-inner k-details-inner">
     <div><h3 class="k-h">Work blocks${zoneNote(row.tz)}</h3>${row.blocks.map(b =>
-      `<span class="k-badge is-muted block-chip">${fmtTime(b[0], row.tz)}–${fmtTime(b[1], row.tz)}</span>`).join('')}
+      `<span class="k-badge is-muted block-chip">${esc(fmtTime(b[0], row.tz))}–${esc(fmtTime(b[1], row.tz))}</span>`).join('')}
     </div>
     <div><h3 class="k-h">Sessions</h3><ul>${row.sessions.map(s =>
-      `<li>${esc(firstLine(s.title || s.first_prompt || '(untitled)'))} <span class="k-muted">· ${s.source}${s.cost ? ' · $' + Number(s.cost).toFixed(2) : ''}</span></li>`).join('')}</ul>
+      `<li>${esc(firstLine(s.title || s.first_prompt || '(untitled)'))} <span class="k-muted">· ${esc(s.source)}${s.cost ? ' · $' + Number(s.cost).toFixed(2) : ''}</span></li>`).join('')}</ul>
     </div>
     ${row.commits.length ? `<div><h3 class="k-h">Commits</h3><ul>${row.commits.map(c =>
-      `<li><code class="k-code">${c.hash.slice(0, 7)}</code> ${esc(firstLine(c.message))} <span class="k-muted">+${c.additions ?? 0}/−${c.deletions ?? 0}</span></li>`).join('')}</ul></div>` : ''}
+      `<li><code class="k-code">${esc(String(c.hash).slice(0, 7))}</code> ${esc(firstLine(c.message))} <span class="k-muted">+${Number(c.additions) || 0}/−${Number(c.deletions) || 0}</span></li>`).join('')}</ul></div>` : ''}
     <div class="detail-delivered">${deliveredBlock(row)}</div>
   </div></td>`;
   tr.after(detail);
@@ -534,7 +534,7 @@ async function generateDigest(btn, row) {
 function renderProjectFilter(projects) {
   const box = document.getElementById('project-checkboxes');
   box.innerHTML = projects.filter(p => !Number(p.ignored)).map(p => `
-    <label><input type="checkbox" id="pf-${p.id}" name="pf-${p.id}" value="${p.id}" ${state.projects.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>
+    <label><input type="checkbox" id="pf-${Number(p.id)}" name="pf-${Number(p.id)}" value="${Number(p.id)}" ${state.projects.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>
   `).join('');
   box.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
     state.projects = [...box.querySelectorAll('input:checked')].map(i => Number(i.value));
