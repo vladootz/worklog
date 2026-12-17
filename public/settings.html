@@ -5,44 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings — ai-worklog</title>
 <meta name="color-scheme" content="dark">
+<!-- fx.js replaces this icon at runtime. -->
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/vendor/kit/kit.css">
+<link rel="stylesheet" href="/vendor/kit/tokens/worklog.css">
+<link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="k-page">
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header>
-  <a class="brand" href="/">&#8592; ai-worklog</a>
+<header class="k-bar">
+  <a class="k-brand" href="/">ai-worklog</a>
+  <span class="k-mono k-muted">// settings</span>
+  <span class="bar-spacer"></span>
+  <button type="button" class="k-chip" id="calm" title="Calm mode (g m)">calm</button>
+  <button type="button" class="k-chip" id="help-btn" title="Keyboard shortcuts (?)">?</button>
 </header>
 
 <!-- Async work is announced here: mapping saves. -->
-<p id="sr-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+<p id="sr-status" class="k-sr" role="status" aria-live="polite" aria-atomic="true"></p>
 
 <main id="main" class="settings-main">
-  <div class="page-head">
-    <h1>Settings</h1>
+  <h1 class="k-h page-title">Settings</h1>
+
+  <!-- One tab is still a real tab, so the next setting drops in as a panel. -->
+  <div class="k-tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" class="k-tab" id="tab-mappings" role="tab" aria-selected="true" aria-controls="panel-mappings">Project mappings</button>
   </div>
 
-  <!-- Tabs exist now so the next setting drops in as a panel, not a redesign.
-       One tab is still a real tab: roving tabindex, arrows, aria-selected. -->
-  <div class="tabs" role="tablist" aria-label="Settings sections">
-    <button type="button" id="tab-mappings" role="tab" aria-selected="true" aria-controls="panel-mappings">Project mappings</button>
-  </div>
-
-  <section id="panel-mappings" role="tabpanel" aria-labelledby="tab-mappings" class="tab-panel">
-    <p class="hint">Each directory maps to a project. Rename to merge projects; set a client for timester export; ignore throwaway dirs.</p>
+  <section id="panel-mappings" class="tab-panel" role="tabpanel" aria-labelledby="tab-mappings">
+    <p class="k-muted hint">Each directory maps to a project. Rename to merge projects; set a client for timester export; ignore throwaway dirs.</p>
     <div class="mapping-controls">
-      <label for="mapping-search" class="visually-hidden">Search directory, project or client</label>
-      <input type="search" id="mapping-search" name="mapping-search" placeholder="Search directory, project or client">
-      <label class="inline-check"><input type="checkbox" id="unmapped-only" name="unmapped-only"> Unmapped only</label>
-      <span id="mapping-count" class="muted" role="status" aria-live="polite"></span>
+      <label for="mapping-search" class="k-sr">Search directory, project or client</label>
+      <input type="search" class="k-field" id="mapping-search" name="mapping-search" placeholder="Search directory, project or client">
+      <label class="inline-check k-muted"><input type="checkbox" id="unmapped-only" name="unmapped-only"> Unmapped only</label>
+      <span id="mapping-count" class="k-muted k-mono" role="status" aria-live="polite"></span>
     </div>
-    <div class="mapping-panel">
+    <div class="mapping-panel panel">
       <div class="mapping-body" id="mappings"></div>
     </div>
   </section>
 </main>
 
-<script src="settings.js"></script>
+<dialog id="help" class="k-dialog" aria-labelledby="help-title">
+  <h2 id="help-title" class="k-dialog-title">Keyboard shortcuts</h2>
+  <table>
+    <tbody>
+      <tr><td><kbd class="k-kbd">g</kbd> <kbd class="k-kbd">m</kbd></td><td>calm mode</td></tr>
+      <tr><td><kbd class="k-kbd">?</kbd></td><td>this list</td></tr>
+      <tr><td><kbd class="k-kbd">Esc</kbd></td><td>close</td></tr>
+    </tbody>
+  </table>
+  <div class="dialog-actions">
+    <button type="button" class="k-btn" id="help-close">Close</button>
+  </div>
+</dialog>
+
+<script src="/settings.js"></script>
+<script src="/fx.js"></script>
 </body>
 </html>

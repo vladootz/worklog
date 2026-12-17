@@ -95,6 +95,7 @@ function renderCrossFilter() {
   label.textContent = `Showing ${crossFilter.projectName} · ${crossFilter.bucketKey}`;
   const btn = document.createElement('button');
   btn.type = 'button';
+  btn.className = 'k-btn';
   btn.textContent = 'Clear filter';
   btn.addEventListener('click', () => setCrossFilter(null));
   host.appendChild(label);
@@ -107,6 +108,12 @@ function isoDate(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d; }
+function reducedMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+// Shift an ISO date by whole days in UTC, so DST and the browser zone cannot move it.
+function addDays(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
 function fmtDur(secs) {
   let h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60);
   if (m === 60) { h += 1; m = 0; }
@@ -137,7 +144,7 @@ function fmtTime(epoch, tz) {
 }
 function zoneNote(tz) {
   if (!tz || tz === Intl.DateTimeFormat().resolvedOptions().timeZone) return '';
-  return ` <span class="muted">· ${esc(tz.split('/').pop().replace(/_/g, ' '))} time</span>`;
+  return ` <span class="k-muted">· ${esc(tz.split('/').pop().replace(/_/g, ' '))} time</span>`;
 }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -167,21 +174,18 @@ function renderHero(sum) {
   // Sum of the per-project figures as displayed, so it equals the "Past month" row
   // beside it rather than drifting a minute or two from rounding once.
   const projectMins = sum.projects.reduce((a, p) => a + displayedMinutes(p.seconds), 0);
-  document.getElementById('hero').innerHTML = `
-    <p class="hero-figure">
-      <span class="hero-value">${esc(sum.leverage)}×</span>
-      <span class="hero-label">Leverage</span>
-    </p>
-    <p class="hero-sentence">
-      <strong>${esc(fmtMins(projectMins))}</strong> of project time compressed into
-      <strong>${esc(fmtDur(sum.wall_clock_seconds))}</strong> of wall clock<br>
-      across <strong>${n}</strong> ${n === 1 ? 'project' : 'projects'}
-      <span class="hero-range">· ${esc(rangeLabel())}</span>
-    </p>
-    ${n ? `<p class="hero-top">Most time: ${esc(topProjects(sum.projects))}</p>` : ''}`;
+  // instruments.js draws the gauge from these attributes.
+  const gauge = document.getElementById('gauge');
+  gauge.dataset.value = String(sum.leverage);
+  gauge.dataset.label = sum.leverage + '×';
+  document.getElementById('readouts').innerHTML =
+    `<p class="readout"><span class="k-h">project time</span> <span class="k-num" data-tween="${projectMins * 60}" data-fmt="secs">${esc(fmtMins(projectMins))}</span></p>`
+    + `<p class="readout"><span class="k-h">wall clock</span> <span class="k-num" data-tween="${Number(sum.wall_clock_seconds)}" data-fmt="secs">${esc(fmtDur(sum.wall_clock_seconds))}</span></p>`
+    + `<p class="readout"><span class="k-h">projects</span> <span class="k-num" data-tween="${n}" data-fmt="int">${n}</span> <span class="k-muted">· ${esc(rangeLabel())}</span></p>`;
+  document.getElementById('hero-top').textContent = n ? `Most time: ${topProjects(sum.projects)}` : '';
 }
 function rangeLabel() {
-  const active = document.querySelector('.presets button.active');
+  const active = document.querySelector('#presets .k-chip.is-on');
   return active ? active.textContent.toLowerCase() : `${state.from} → ${state.to}`;
 }
 function topProjects(projects) {
@@ -200,13 +204,13 @@ async function loadWindows() {
     renderWindows(await getJSON('/api/windows'));
   } catch (e) {
     document.getElementById('windows-list').innerHTML =
-      `<p class="muted">Could not load: ${esc(e.message || e)}</p>`;
+      `<p class="k-muted">Could not load: ${esc(e.message || e)}</p>`;
   }
 }
 function renderWindows(windows) {
   const list = document.getElementById('windows-list');
   const open = new Set([...list.querySelectorAll('details[open]')].map(d => d.dataset.key));
-  list.innerHTML = `<div class="window-head" aria-hidden="true">
+  list.innerHTML = `<div class="window-head k-h" aria-hidden="true">
       <span>Window</span><span class="window-count">Proj.</span><span class="window-hours">Time</span>
       <span class="window-top">Most time</span><span></span>
     </div>` + windows.map(w => {
@@ -214,17 +218,17 @@ function renderWindows(windows) {
     const mins = w.projects.map(p => displayedMinutes(p.seconds));
     const total = mins.reduce((a, b) => a + b, 0); // the row total is the sum of the list below it
     const items = w.projects.map((p, i) => `<li>
-        <span>${esc(p.name)}${p.client ? ` <span class="muted">· ${esc(p.client)}</span>` : ''}</span>
+        <span>${esc(p.name)}${p.client ? ` <span class="k-muted">· ${esc(p.client)}</span>` : ''}</span>
         <span class="window-hours">${esc(fmtMins(mins[i]))}</span></li>`).join('');
     return `<details class="window" data-key="${esc(w.key)}"${open.has(w.key) ? ' open' : ''}>
       <summary>
         <span class="window-label">${esc(WINDOW_LABELS[w.key] || w.key)}</span>
-        <span class="window-count">${n}<span class="visually-hidden"> ${n === 1 ? 'project' : 'projects'},</span></span>
+        <span class="window-count">${n}<span class="k-sr"> ${n === 1 ? 'project' : 'projects'},</span></span>
         <span class="window-hours">${esc(fmtMins(total))}</span>
         <span class="window-top">${esc(topProjects(w.projects))}</span>
       </summary>
-      <p class="window-range muted">${esc(w.from)} → ${esc(w.to)}</p>
-      <ul class="window-projects" tabindex="0" aria-label="${esc(WINDOW_LABELS[w.key] || w.key)}: projects and time">${items || '<li class="muted">No tracked work</li>'}</ul>
+      <p class="window-range k-muted">${esc(w.from)} → ${esc(w.to)}</p>
+      <ul class="window-projects" tabindex="0" aria-label="${esc(WINDOW_LABELS[w.key] || w.key)}: projects and time">${items || '<li class="k-muted">No tracked work</li>'}</ul>
     </details>`;
   }).join('');
 }
@@ -320,11 +324,11 @@ function paintDays() {
   if (!rows.length) {
     empty.innerHTML = `No activity between ${esc(state.from)} and ${esc(state.to)}.
       <span class="empty-actions">
-        <button type="button" id="empty-widen">Widen to last 30 days</button>
-        <button type="button" id="empty-read">Read data</button>
+        <button type="button" class="k-btn" id="empty-widen">Widen to last 30 days</button>
+        <button type="button" class="k-btn" id="empty-read">Read data</button>
       </span>`;
     empty.querySelector('#empty-widen').addEventListener('click', () =>
-      document.querySelector('.presets button[data-preset="30d"]').click());
+      document.querySelector('#presets .k-chip[data-preset="30d"]').click());
     empty.querySelector('#empty-read').addEventListener('click', () => refresh());
   }
   const groups = groupByDate(rows.map(r => ({ r, i: allDayRows.indexOf(r) })));
@@ -333,27 +337,33 @@ function paintDays() {
   tbody.innerHTML = visible.map(g => {
     const dayMins = g.items.reduce((a, o) => a + displayedMinutes(o.r.seconds), 0);
     const daySessions = g.items.reduce((a, o) => a + o.r.sessions.length, 0);
+    const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(g.date + 'T00:00:00').getDay()];
+    const tz = g.items[0].r.tz || '';
     const head = `
-      <tr class="day-head">
+      <tr class="day-head" data-date="${esc(g.date)}">
         <td aria-hidden="true"></td>
-        <th scope="rowgroup" colspan="2">${g.date}</th>
+        <th scope="rowgroup" colspan="2"><span class="day-name">${weekday}</span> <span class="day-date">${esc(g.date)}</span></th>
         <td class="time">${fmtMins(dayMins)}</td>
-        <td>${daySessions}</td>
-        <td class="muted">${g.items.length} project${g.items.length === 1 ? '' : 's'}</td>
+        <td class="k-mono">${daySessions}</td>
+        <td class="k-muted">${g.items.length} project${g.items.length === 1 ? '' : 's'}</td>
+      </tr>
+      <tr class="day-tape" data-date="${esc(g.date)}">
+        <td aria-hidden="true"></td>
+        <td colspan="5"><div class="tape" data-date="${esc(g.date)}" data-tz="${esc(tz)}" role="img" aria-label=""></div></td>
       </tr>`;
     const body = g.items.map(({ r, i }) => {
       const delivered = deliveredCell(r, i);
-      const badge = r.auto ? '<span class="badge warn" title="Auto-mapped directory — review in settings">unmapped</span>' : '';
+      const badge = r.auto ? '<span class="k-badge is-warn" title="Auto-mapped directory — review in settings">unmapped</span>' : '';
       return `
-      <tr class="day-row" data-i="${i}">
+      <tr class="day-row" data-i="${i}" data-pid="${Number(r.project_id)}">
         <td class="disclosure-cell">
           <button type="button" class="disclosure" aria-expanded="false" aria-controls="detail-${i}">
             <span class="chev" aria-hidden="true">▸</span>
-            <span class="visually-hidden">Show detail for ${esc(r.project)} on ${esc(r.date)}</span>
+            <span class="k-sr">Show detail for ${esc(r.project)} on ${esc(r.date)}</span>
           </button>
         </td>
-        <td class="col-date visually-hidden">${r.date}</td>
-        <td data-label="Project">${esc(r.project)}${r.client ? ` <span class="muted">· ${esc(r.client)}</span>` : ''}${badge}</td>
+        <td class="col-date k-sr">${r.date}</td>
+        <td data-label="Project">${esc(r.project)}${r.client ? ` <span class="k-muted">· ${esc(r.client)}</span>` : ''}${badge}</td>
         <td class="time" data-label="Time">${fmtDur(r.seconds)}</td>
         <td data-label="Sessions">${r.sessions.length}</td>
         <td data-label="Delivered">${delivered}</td>
@@ -380,6 +390,8 @@ function paintDays() {
     const gen = tr.querySelector('button.gen-digest');
     if (gen) gen.addEventListener('click', e => { e.stopPropagation(); generateDigest(gen, row); });
   });
+
+  document.dispatchEvent(new CustomEvent('worklog:days', { detail: { groups: visible } }));
 }
 function renderShowMore(totalDays) {
   const host = document.getElementById('show-more-host');
@@ -389,6 +401,7 @@ function renderShowMore(totalDays) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.id = 'show-more';
+  btn.className = 'k-btn';
   btn.textContent = `Show ${Math.min(DAYS_PER_PAGE, remaining)} more days (${remaining} left)`;
   btn.addEventListener('click', () => {
     shownDays += DAYS_PER_PAGE;
@@ -421,20 +434,20 @@ function looksLikePrompt(s) {
 function deliveredCell(r, i) {
   if (r.digest) {
     return esc(firstLine(stripBullets(r.digest))) +
-      (r.digest_stale ? '<span class="badge warn">stale</span>' : '');
+      (r.digest_stale ? '<span class="k-badge is-warn">stale</span>' : '');
   }
   if (r.commits.length) {
     const subjects = r.commits.map(c => firstLine(c.message)).filter(Boolean);
     const shown = subjects.slice(0, 2).join(' · ');
     const more = subjects.length > 2
-      ? ` <span class="muted">+${subjects.length - 2} more</span>` : '';
+      ? ` <span class="k-muted">+${subjects.length - 2} more</span>` : '';
     return `<span class="from-commits" title="From commit messages">${esc(shown)}</span>${more}`;
   }
   const title = r.sessions[0]?.title;
   if (!looksLikePrompt(title)) {
-    return `<span class="muted">${esc(firstLine(title))}</span>`;
+    return `<span class="k-muted">${esc(firstLine(title))}</span>`;
   }
-  return `<button type="button" class="gen-digest" data-i="${i}">Generate digest</button>`;
+  return `<button type="button" class="k-btn gen-digest" data-i="${i}">Generate digest</button>`;
 }
 
 function firstLine(s) {
@@ -468,15 +481,15 @@ function toggleDetail(tr, row) {
   detail.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.stopPropagation(); toggleDetail(tr, row); }
   });
-  detail.innerHTML = `<td></td><td colspan="5"><div class="detail-inner">
-    <div><h3>Work blocks${zoneNote(row.tz)}</h3>${row.blocks.map(b =>
-      `<span class="block-chip">${fmtTime(b[0], row.tz)}–${fmtTime(b[1], row.tz)}</span>`).join('')}
+  detail.innerHTML = `<td></td><td colspan="5"><div class="detail-inner k-details-inner">
+    <div><h3 class="k-h">Work blocks${zoneNote(row.tz)}</h3>${row.blocks.map(b =>
+      `<span class="k-badge is-muted block-chip">${fmtTime(b[0], row.tz)}–${fmtTime(b[1], row.tz)}</span>`).join('')}
     </div>
-    <div><h3>Sessions</h3><ul>${row.sessions.map(s =>
-      `<li>${esc(firstLine(s.title || s.first_prompt || '(untitled)'))} <span class="muted">· ${s.source}${s.cost ? ' · $' + Number(s.cost).toFixed(2) : ''}</span></li>`).join('')}</ul>
+    <div><h3 class="k-h">Sessions</h3><ul>${row.sessions.map(s =>
+      `<li>${esc(firstLine(s.title || s.first_prompt || '(untitled)'))} <span class="k-muted">· ${s.source}${s.cost ? ' · $' + Number(s.cost).toFixed(2) : ''}</span></li>`).join('')}</ul>
     </div>
-    ${row.commits.length ? `<div><h3>Commits</h3><ul>${row.commits.map(c =>
-      `<li><code>${c.hash.slice(0, 7)}</code> ${esc(firstLine(c.message))} <span class="muted">+${c.additions ?? 0}/−${c.deletions ?? 0}</span></li>`).join('')}</ul></div>` : ''}
+    ${row.commits.length ? `<div><h3 class="k-h">Commits</h3><ul>${row.commits.map(c =>
+      `<li><code class="k-code">${c.hash.slice(0, 7)}</code> ${esc(firstLine(c.message))} <span class="k-muted">+${c.additions ?? 0}/−${c.deletions ?? 0}</span></li>`).join('')}</ul></div>` : ''}
     <div class="detail-delivered">${deliveredBlock(row)}</div>
   </div></td>`;
   tr.after(detail);
@@ -486,9 +499,9 @@ function toggleDetail(tr, row) {
 // The detail row's Delivered block, rendered on its own so a finished digest can
 // replace just this block without rebuilding — and so collapsing — the whole row.
 function deliveredBlock(row) {
-  return `<h3>Delivered ${row.digest_stale ? '<span class="badge warn">stale</span>' : ''}</h3>
-      ${row.digest ? `<div class="digest">${esc(row.digest)}</div>` : '<span class="muted">No digest yet.</span>'}
-      <p><button type="button" class="regen">${row.digest ? 'Regenerate now' : 'Generate now'}</button></p>`;
+  return `<h3 class="k-h">Delivered ${row.digest_stale ? '<span class="k-badge is-warn">stale</span>' : ''}</h3>
+      ${row.digest ? `<div class="digest">${esc(row.digest)}</div>` : '<span class="k-muted">No digest yet.</span>'}
+      <p><button type="button" class="k-btn regen">${row.digest ? 'Regenerate now' : 'Generate now'}</button></p>`;
 }
 
 function bindRegen(detail, row) {
@@ -570,28 +583,38 @@ projectSearch.addEventListener('keydown', e => {
 // ---------- data loading ----------
 // First paint shows the shape of the page rather than three empty boxes.
 function renderSkeleton() {
-  document.getElementById('hero').innerHTML =
-    '<div class="sk sk-figure"></div><div class="sk sk-line"></div><div class="sk sk-line short"></div>';
+  document.getElementById('gauge').innerHTML = '<div class="k-sk sk-figure"></div>';
+  document.getElementById('readouts').innerHTML =
+    '<div class="k-sk sk-line"></div><div class="k-sk sk-line short"></div>';
+  document.getElementById('hero-top').textContent = '';
   document.getElementById('windows-list').innerHTML =
-    Array.from({ length: 6 }, () => '<div class="sk sk-line"></div>').join('');
-  document.getElementById('chart').innerHTML = '<div class="sk sk-chart"></div>';
+    Array.from({ length: 6 }, () => '<div class="k-sk sk-line"></div>').join('');
+  document.getElementById('chart').innerHTML = '<div class="k-sk sk-chart"></div>';
   document.querySelector('#days-table tbody').innerHTML = Array.from({ length: 6 }, () =>
-    '<tr><td colspan="6"><div class="sk sk-row"></div></td></tr>').join('');
+    '<tr><td colspan="6"><div class="k-sk sk-row"></div></td></tr>').join('');
 }
 
 function renderLoadError(err) {
-  document.getElementById('hero').innerHTML = `
+  document.getElementById('readouts').innerHTML = `
     <p class="state-error"><strong>Could not load the dashboard.</strong><br>
-      <span class="muted">${esc(err.message || err)}</span></p>
-    <p><button type="button" id="load-retry">Retry</button></p>`;
+      <span class="k-muted">${esc(err.message || err)}</span></p>
+    <p><button type="button" class="k-btn" id="load-retry">Retry</button></p>`;
+  const gauge = document.getElementById('gauge');
+  gauge.innerHTML = '';
+  gauge.removeAttribute('data-value');
+  document.getElementById('hero-top').textContent = '';
   document.getElementById('load-retry').addEventListener('click', () => load());
   document.getElementById('chart').innerHTML = '';
   document.getElementById('chart-legend').innerHTML = '';
   announce(`Could not load the dashboard: ${err.message || err}`);
 }
 
+let firstRender = true;
+
 async function load() {
   writeUrlState();
+  document.body.classList.add('is-loading');
+  document.dispatchEvent(new CustomEvent('worklog:loading'));
   try {
     const [sum, days, series] = await Promise.all([
       getJSON('/api/summary?' + qs()),
@@ -603,8 +626,12 @@ async function load() {
     if (typeof renderChart === 'function') {
       renderChart(document.getElementById('chart'), document.getElementById('chart-legend'), series);
     }
+    document.dispatchEvent(new CustomEvent('worklog:render', { detail: { sum, days, series, first: firstRender } }));
+    firstRender = false;
   } catch (e) {
     renderLoadError(e);
+  } finally {
+    document.body.classList.remove('is-loading');
   }
 }
 
@@ -623,15 +650,15 @@ document.getElementById('to').addEventListener('change', e => { state.to = e.tar
 function setPressed(btn, group) {
   document.querySelectorAll(group).forEach(b => {
     const on = b === btn;
-    b.classList.toggle('active', on);
+    b.classList.toggle('is-on', on);
     b.setAttribute('aria-pressed', String(on));
   });
 }
 function clearPreset() {
-  setPressed(null, '.presets button');
+  setPressed(null, '#presets .k-chip');
 }
-document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener('click', () => {
-  setPressed(btn, '.presets button');
+document.querySelectorAll('#presets .k-chip').forEach(btn => btn.addEventListener('click', () => {
+  setPressed(btn, '#presets .k-chip');
   const now = new Date();
   const monday = new Date(now);
   monday.setDate(now.getDate() - ((now.getDay() + 6) % 7)); // Monday start
@@ -649,11 +676,27 @@ document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener
   load();
 }));
 
-document.querySelectorAll('#bucket-switch button').forEach(btn => btn.addEventListener('click', () => {
-  setPressed(btn, '#bucket-switch button');
+document.querySelectorAll('#bucket-switch .k-chip').forEach(btn => btn.addEventListener('click', () => {
+  setPressed(btn, '#bucket-switch .k-chip');
   state.bucket = btn.dataset.bucket;
   load();
 }));
+
+// Moves the range by its own length in days, both ends together.
+function stepRange(dir) {
+  if (!validIsoDate(state.from) || !validIsoDate(state.to) || state.from > state.to) return;
+  const utc = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const len = Math.round((utc(state.to) - utc(state.from)) / 86400000) + 1;
+  state.from = addDays(state.from, dir * len);
+  state.to = addDays(state.to, dir * len);
+  document.getElementById('from').value = state.from;
+  document.getElementById('to').value = state.to;
+  clearPreset();
+  announce(`Range ${state.from} to ${state.to}.`);
+  load();
+}
+document.getElementById('range-prev').addEventListener('click', () => stepRange(-1));
+document.getElementById('range-next').addEventListener('click', () => stepRange(1));
 
 const projectFilter = document.getElementById('project-filter');
 const projectSummary = projectFilter.querySelector('summary');
@@ -688,7 +731,7 @@ async function loadSkipped() {
   try { list = (await getJSON('/api/export/skipped')).projects || []; } catch { list = []; }
   box.hidden = list.length === 0;
   box.innerHTML = list.length === 0 ? '' :
-    '<p>Left out until confirmed:</p><ul>'
+    '<h3 class="k-h">Left out until confirmed</h3><ul>'
     + list.map(p => `<li>${esc(p.name)} (${esc(fmtMins(displayedMinutes(p.seconds)))})</li>`).join('')
     + '</ul><p><a href="/settings">Confirm them in Project mappings</a></p>';
 }
@@ -713,25 +756,30 @@ async function lastDigestAt() {
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
+  document.dispatchEvent(new CustomEvent('worklog:ingest', { detail: { state: 'start' } }));
   document.body.classList.add('is-refreshing');
   refreshBtn.disabled = true;
-  refreshBtn.classList.add('loading');
-  refreshBtn.textContent = 'Reading…';
+  refreshBtn.classList.add('is-on');
+  refreshBtn.textContent = 'reading…';
   announce('Reading the latest session data…');
   const digestBefore = await lastDigestAt();
   try {
     await fetch('/api/ingest', { method: 'POST' });
     await reloadAll();
-    refreshBtn.textContent = 'Read data';
+    refreshBtn.textContent = 'read';
     refreshBtn.title = 'Last read at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const stamp = document.getElementById('read-stamp');
+    if (stamp) stamp.dataset.at = String(Math.floor(Date.now() / 1000));
     announce('Session data updated.');
+    document.dispatchEvent(new CustomEvent('worklog:ingest', { detail: { state: 'done' } }));
     watchDigests(digestBefore);
   } catch (e) {
-    refreshBtn.textContent = 'Retry read';
+    refreshBtn.textContent = 'retry';
     refreshBtn.title = String(e);
     announce(`Could not read session data: ${e.message || e}. Press Retry read to try again.`);
+    document.dispatchEvent(new CustomEvent('worklog:ingest', { detail: { state: 'failed' } }));
   } finally {
-    refreshBtn.classList.remove('loading');
+    refreshBtn.classList.remove('is-on');
     document.body.classList.remove('is-refreshing');
     refreshBtn.disabled = false;
     refreshing = false;
@@ -854,8 +902,8 @@ if (state.presetFromUrl) {
   document.getElementById('to').value = state.to;
 }
 if (state.bucket !== 'day') {
-  const b = document.querySelector(`#bucket-switch button[data-bucket="${state.bucket}"]`);
-  if (b) setPressed(b, '#bucket-switch button');
+  const b = document.querySelector(`#bucket-switch .k-chip[data-bucket="${state.bucket}"]`);
+  if (b) setPressed(b, '#bucket-switch .k-chip');
 }
 
 // Initial paint from the cached DB, then re-read sources if the data has gone stale.
@@ -866,6 +914,8 @@ loadWindows();
 (async () => {
   try {
     const s = await getJSON('/api/status');
+    const stamp = document.getElementById('read-stamp');
+    if (stamp && s.last_ingest_at) stamp.dataset.at = String(s.last_ingest_at);
     if (!s.last_ingest_at || (s.now - s.last_ingest_at) > STALE_SECS) refresh();
   } catch { /* status unavailable — keep the cached view as-is */ }
 })();

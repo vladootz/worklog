@@ -99,14 +99,17 @@ function foldSeries(data, drillIds) {
 function renderChart(container, legendEl, data) {
   chartState.last = data;
   chartState.els = { container, legendEl };
-  paintChart();
+  paintChart({ rise: true });
 }
 
 function repaint() {
   if (chartState.last) paintChart();
 }
 
-function paintChart() {
+// The segment that last held focus, so tabbing back into the chart lands there.
+let focusedSeg = null;
+
+function paintChart(opts = {}) {
   const { container, legendEl } = chartState.els;
   const data = chartState.last;
   const folded = foldSeries(data, chartState.drill);
@@ -114,9 +117,10 @@ function paintChart() {
   // Legend toggles remove a series from the drawing but keep it in the legend.
   const series = folded.series.filter(s => !chartState.hidden.has(s.id));
 
+  focusedSeg = null;
   container.innerHTML = '';
   if (!buckets.length || !folded.series.length) {
-    container.innerHTML = '<p class="empty">No data for this range.</p>';
+    container.innerHTML = '<p class="k-empty">No data for this range.</p>';
     legendEl.innerHTML = '';
     return;
   }
@@ -131,7 +135,7 @@ function paintChart() {
 
   if (!series.length) {
     const p = document.createElement('p');
-    p.className = 'empty';
+    p.className = 'k-empty';
     p.textContent = 'Every series is hidden — re-enable one from the legend.';
     container.appendChild(p);
     renderLegend(legendEl, folded, colorOf);
@@ -149,18 +153,43 @@ function paintChart() {
   const plotH = H - padT - padB;
   const y = v => padT + plotH - (v / maxTotal) * plotH;
 
+  const rising = opts.rise
+    && !(typeof reducedMotion === 'function' && reducedMotion())
+    && !document.body.classList.contains('calm');
+
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('class', 'chart' + (rising ? ' is-rising' : ''));
   svg.setAttribute('width', W);
   svg.setAttribute('height', H);
-  svg.setAttribute('role', 'img');
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('role', 'group');
   svg.setAttribute('aria-label',
     `Time per project, ${buckets[0]} to ${buckets[buckets.length - 1]}, ` +
-    `${series.length} series shown. The same figures are in the table that follows.`);
+    `${series.length} series shown. The same figures are in the table that follows.` +
+    ' Use the arrow keys to move between bars.');
 
   const css = getComputedStyle(document.body);
-  const gridColor = css.getPropertyValue('--chart-grid').trim() || '#2a2a30';
-  const textMuted = css.getPropertyValue('--text-secondary').trim() || '#a8a8b0';
+  const gridColor = css.getPropertyValue('--chart-grid').trim() || '#26262a';
+  const textMuted = css.getPropertyValue('--muted').trim() || '#a6a39a';
+  const accent = css.getPropertyValue('--accent').trim() || '#f2e6c4';
+
+  const bucketKind = currentBucket();
+
+  // Weekend bands sit behind everything else.
+  if (bucketKind === 'day') {
+    buckets.forEach((bucket, bi) => {
+      const wd = new Date(bucket + 'T00:00:00').getDay();
+      if (wd !== 0 && wd !== 6) return;
+      const band = document.createElementNS(svgNS, 'rect');
+      band.setAttribute('class', 'chart-weekend');
+      band.setAttribute('x', padL + step * bi);
+      band.setAttribute('y', padT);
+      band.setAttribute('width', step);
+      band.setAttribute('height', plotH);
+      svg.appendChild(band);
+    });
+  }
 
   // recessive horizontal grid + hour labels
   const ticks = 4;
@@ -184,6 +213,10 @@ function paintChart() {
   buckets.forEach((bucket, bi) => {
     const x = padL + step * bi + (step - barW) / 2;
     let cursor = padT + plotH; // baseline
+    const group = document.createElementNS(svgNS, 'g');
+    group.setAttribute('class', 'bucket');
+    group.setAttribute('style', `--i:${bi}`);
+    svg.appendChild(group);
     const segs = series
       .map(s => ({ s, v: s.values[bucket] || 0 }))
       .filter(o => o.v > 0)
@@ -197,9 +230,11 @@ function paintChart() {
       el.setAttribute('d', roundedTopRect(x, yTop, barW, hPx, isTop ? 4 : 0));
       el.setAttribute('fill', colorOf(seg.s));
       el.setAttribute('class', 'seg');
-      // Every segment is a real control: focusable, named, and activatable.
-      el.setAttribute('tabindex', '0');
+      // Roving focus: the svg is the tab stop, arrows move between segments.
+      el.setAttribute('tabindex', '-1');
       el.setAttribute('role', 'button');
+      el.setAttribute('data-bi', String(bi));
+      el.setAttribute('data-k', String(k));
       const label = `${seg.s.name}, ${bucketLabel(bucket)}, ${fmtDur(seg.v)}` +
         (seg.s.id === -1
           ? `, ${folded.foldedCount} folded projects — activate to open`
@@ -215,6 +250,7 @@ function paintChart() {
       el.addEventListener('mouseleave', () => { tooltip.hidden = true; });
       // Keyboard users get the same information on focus, not only on hover.
       el.addEventListener('focus', () => {
+        focusedSeg = el;
         const r = el.getBoundingClientRect();
         showTooltipAt(tooltip, r.left + r.width / 2, r.top, html);
       });
@@ -236,7 +272,7 @@ function paintChart() {
       el.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
       });
-      svg.appendChild(el);
+      group.appendChild(el);
       cursor = yTop;
     });
     // selective direct label: only the tallest bucket's total is printed
@@ -251,6 +287,85 @@ function paintChart() {
     }
   });
 
+  const withData = totals.filter(t => t > 0);
+  if (withData.length >= 2) {
+    const mean = withData.reduce((a, b) => a + b, 0) / withData.length;
+    const my = y(mean);
+    const meanLine = document.createElementNS(svgNS, 'line');
+    meanLine.setAttribute('class', 'chart-mean');
+    meanLine.setAttribute('x1', padL);
+    meanLine.setAttribute('x2', W - 4);
+    meanLine.setAttribute('y1', my);
+    meanLine.setAttribute('y2', my);
+    svg.appendChild(meanLine);
+    // The label sits at the end whose bars stay below the mean, so it never covers a bar.
+    const endTotal = i => Math.max(...totals.slice(i, i + 3));
+    const atStart = endTotal(0) <= endTotal(totals.length - 3);
+    const meanLbl = svgText(svg, atStart ? padL + 4 : W - 4, my - 4, `avg ${chartFmtDur(mean)}`, accent);
+    meanLbl.setAttribute('text-anchor', atStart ? 'start' : 'end');
+    meanLbl.setAttribute('class', 'chart-mean-label');
+    meanLbl.setAttribute('font-size', '10');
+  }
+
+  const todayDate = isoDate(new Date());
+  const todayKey = bucketKind === 'week' ? isoWeekKey(todayDate)
+    : bucketKind === 'month' ? todayDate.slice(0, 7)
+    : todayDate;
+  const todayIdx = buckets.indexOf(todayKey);
+  if (todayIdx !== -1) {
+    const cx = padL + step * todayIdx + step / 2;
+    const mark = document.createElementNS(svgNS, 'line');
+    mark.setAttribute('class', 'chart-today');
+    mark.setAttribute('x1', cx);
+    mark.setAttribute('x2', cx);
+    mark.setAttribute('y1', H - padB + 2);
+    mark.setAttribute('y2', H - padB + 8);
+    svg.appendChild(mark);
+  }
+
+  const segsIn = bi => Array.from(svg.querySelectorAll(`.seg[data-bi="${bi}"]`));
+  const filledBuckets = buckets.map((_, bi) => bi).filter(bi => segsIn(bi).length);
+  const topOf = bi => { const s = segsIn(bi); return s[s.length - 1] || null; };
+  const defaultSeg = () => topOf(maxBucketIdx) || svg.querySelector('.seg');
+
+  svg.addEventListener('focus', e => {
+    if (e.target !== svg) return;
+    // Shift+Tab out of a bar lands here; bouncing back in would trap the keyboard.
+    if (e.relatedTarget && svg.contains(e.relatedTarget)) return;
+    const target = (focusedSeg && svg.contains(focusedSeg)) ? focusedSeg : defaultSeg();
+    if (target) target.focus();
+  });
+
+  svg.addEventListener('keydown', e => {
+    if (!svg.contains(e.target)) return;
+    const keys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    if (!filledBuckets.length) return;
+    const cur = e.target.classList && e.target.classList.contains('seg') ? e.target : null;
+    let target = null;
+    if (e.key === 'Home') target = topOf(filledBuckets[0]);
+    else if (e.key === 'End') target = topOf(filledBuckets[filledBuckets.length - 1]);
+    else if (!cur) target = defaultSeg();
+    else {
+      const bi = Number(cur.dataset.bi);
+      const k = Number(cur.dataset.k);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const list = segsIn(bi);
+        const nk = Math.max(0, Math.min(list.length - 1, k + (e.key === 'ArrowUp' ? 1 : -1)));
+        target = list[nk];
+      } else {
+        const pos = filledBuckets.indexOf(bi);
+        const np = pos + (e.key === 'ArrowRight' ? 1 : -1);
+        if (np >= 0 && np < filledBuckets.length) {
+          const list = segsIn(filledBuckets[np]);
+          target = list[Math.min(k, list.length - 1)];
+        }
+      }
+    }
+    if (target) target.focus();
+  });
+
   container.appendChild(svg);
   container.appendChild(buildDataTable(buckets, series));
   renderLegend(legendEl, folded, colorOf);
@@ -260,7 +375,7 @@ function paintChart() {
 // end for anyone who cannot read the pixels.
 function buildDataTable(buckets, series) {
   const wrap = document.createElement('div');
-  wrap.className = 'visually-hidden';
+  wrap.className = 'k-sr';
   const head = series.map(s => `<th scope="col">${escHtml(s.name)}</th>`).join('');
   const rows = buckets.map(b => {
     const cells = series.map(s => `<td>${fmtDur(s.values[b] || 0)}</td>`).join('');
@@ -277,11 +392,12 @@ function buildDrillBar(folded) {
   bar.className = 'drill-bar';
   const btn = document.createElement('button');
   btn.type = 'button';
+  btn.className = 'k-btn';
   btn.textContent = '← All projects';
   btn.addEventListener('click', closeOther);
   bar.appendChild(btn);
   const span = document.createElement('span');
-  span.className = 'muted';
+  span.className = 'k-muted';
   span.textContent = ` Showing the ${chartState.drill.length} smaller projects`;
   bar.appendChild(span);
   return bar;
@@ -314,7 +430,7 @@ function renderLegend(legendEl, folded, colorOf) {
     const off = chartState.hidden.has(s.id);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'legend-item' + (off ? ' is-off' : '');
+    btn.className = 'k-chip legend-item' + (off ? ' is-off' : '');
     btn.setAttribute('aria-pressed', String(!off));
     const share = s.id === -1 && folded.foldedShare
       ? ` — ${folded.foldedCount} projects · ${Math.round(folded.foldedShare * 100)}%`
@@ -334,7 +450,7 @@ function renderLegend(legendEl, folded, colorOf) {
   if (folded.folded.length) {
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = 'legend-open';
+    open.className = 'k-btn legend-open';
     open.textContent = chartState.drill ? '← Back to all projects' : 'Open Other →';
     open.addEventListener('click', () => (chartState.drill ? closeOther() : openOther(folded)));
     legendEl.appendChild(open);
@@ -374,13 +490,8 @@ function getTooltip() {
   if (!tip) {
     tip = document.createElement('div');
     tip.id = 'chart-tooltip';
+    tip.className = 'k-tip';
     tip.hidden = true;
-    Object.assign(tip.style, {
-      position: 'fixed', zIndex: 20, pointerEvents: 'none',
-      background: 'var(--raised)', border: '1px solid var(--line-control)',
-      borderRadius: '8px', padding: '6px 10px', fontSize: '12px',
-      boxShadow: '0 4px 6px -1px rgba(0,0,0,.3)', color: 'var(--text)',
-    });
     document.body.appendChild(tip);
   }
   return tip;

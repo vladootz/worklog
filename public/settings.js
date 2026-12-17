@@ -43,28 +43,28 @@ function renderMappings() {
     `${list.length} of ${allMappings.length} mapping${allMappings.length === 1 ? '' : 's'}`;
 
   if (!list.length) {
-    box.innerHTML = '<p class="empty">No mapping matches that search.</p>';
+    box.innerHTML = '<p class="k-empty">No mapping matches that search.</p>';
     return;
   }
 
   box.innerHTML = `
     <datalist id="project-names">${[...new Set(allMappings.map(m => m.project))]
       .map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="mapping-row mapping-head"><span>Directory</span><span>Project</span><span>Client</span><span>Ignore</span><span>Status</span></div>
+    <div class="mapping-row mapping-head k-h"><span>Directory</span><span>Project</span><span>Client</span><span>Ignore</span><span>Status</span></div>
   ` + list.map(m => {
     const i = allMappings.indexOf(m);
     return `
     <div class="mapping-row" data-dir="${esc(m.dir)}">
-      <span class="dir" title="${esc(m.dir)}">${esc(m.dir)}${m.auto ? ' <span class="badge warn">auto</span>' : ''}</span>
-      <label class="visually-hidden" for="m-project-${i}">Project for ${esc(m.dir)}</label>
-      <input type="text" class="m-project" id="m-project-${i}" name="m-project-${i}" list="project-names" value="${esc(m.project)}">
-      <label class="visually-hidden" for="m-client-${i}">Client for ${esc(m.dir)}</label>
-      <input type="text" class="m-client" id="m-client-${i}" name="m-client-${i}" value="${esc(m.client || '')}" placeholder="—">
+      <span class="dir" title="${esc(m.dir)}">${esc(m.dir)}${m.auto ? ' <span class="k-badge is-warn">auto</span>' : ''}</span>
+      <label class="k-sr" for="m-project-${i}">Project for ${esc(m.dir)}</label>
+      <input type="text" class="m-project k-field" id="m-project-${i}" name="m-project-${i}" list="project-names" value="${esc(m.project)}">
+      <label class="k-sr" for="m-client-${i}">Client for ${esc(m.dir)}</label>
+      <input type="text" class="m-client k-field" id="m-client-${i}" name="m-client-${i}" value="${esc(m.client || '')}" placeholder="—">
       <span class="ignore-cell">
-        <label class="visually-hidden" for="m-ignored-${i}">Ignore ${esc(m.dir)}</label>
+        <label class="k-sr" for="m-ignored-${i}">Ignore ${esc(m.dir)}</label>
         <input type="checkbox" class="m-ignored" id="m-ignored-${i}" name="m-ignored-${i}" ${Number(m.ignored) ? 'checked' : ''}>
       </span>
-      <span class="save-state" role="status" aria-live="polite"></span>
+      <span class="save-state k-mono" role="status" aria-live="polite"></span>
     </div>`;
   }).join('');
 
@@ -72,7 +72,7 @@ function renderMappings() {
     const stateEl = row.querySelector('.save-state');
     const save = async () => {
       const dir = row.dataset.dir;
-      stateEl.className = 'save-state saving';
+      stateEl.className = 'save-state k-mono saving';
       stateEl.textContent = 'Saving…';
       let res, err = '';
       try {
@@ -92,7 +92,7 @@ function renderMappings() {
       }
       // Failure must be readable, not just a red edge.
       row.classList.toggle('save-failed', !!err);
-      stateEl.className = 'save-state ' + (err ? 'failed' : 'saved');
+      stateEl.className = 'save-state k-mono ' + (err ? 'failed' : 'saved');
       stateEl.textContent = err ? `Not saved — ${err}` : 'Saved';
       announce(err ? `Could not save ${dir}: ${err}` : `Saved ${dir}.`);
       if (!err) {
@@ -154,7 +154,7 @@ tablist.addEventListener('keydown', e => {
     document.getElementById('mapping-search').focus();
   } catch (e) {
     document.getElementById('mappings').innerHTML =
-      `<p class="empty">Could not load mappings: ${esc(e.message || e)}</p>`;
+      `<p class="k-empty">Could not load mappings: ${esc(e.message || e)}</p>`;
     announce(`Could not load mappings: ${e.message || e}`);
   }
 })();

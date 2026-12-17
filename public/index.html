@@ -5,83 +5,104 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ai-worklog</title>
 <meta name="color-scheme" content="dark">
+<!-- fx.js replaces this icon at runtime. -->
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/vendor/kit/kit.css">
+<link rel="stylesheet" href="/vendor/kit/tokens/worklog.css">
+<link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="k-page">
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header>
-  <h1>ai-worklog</h1>
+<header class="k-bar" id="bar">
+  <a class="k-brand" href="/">ai-worklog</a>
 
-  <div class="hdr-groups">
-    <div class="hdr-group hdr-range" role="group" aria-label="Date range">
-      <div class="presets">
-        <button type="button" data-preset="today" aria-pressed="false">Today</button>
-        <button type="button" data-preset="week" aria-pressed="false">This week</button>
-        <button type="button" data-preset="month" aria-pressed="false">This month</button>
-        <button type="button" data-preset="30d" class="active" aria-pressed="true">Last 30 days</button>
-      </div>
-      <div class="date-inputs">
-        <label for="from">From</label><input type="date" id="from">
-        <label for="to">To</label><input type="date" id="to">
-      </div>
-    </div>
-
-    <div class="hdr-group hdr-scope" role="group" aria-label="Project filter">
-      <details class="project-filter" id="project-filter">
-        <summary aria-expanded="false">All projects</summary>
-        <div class="project-options" id="project-options">
-          <input type="search" id="project-search" name="project-search" placeholder="Filter projects…" aria-label="Filter projects" autocomplete="off">
-          <div id="project-checkboxes"></div>
-          <p id="project-search-empty" class="muted" hidden>No project matches.</p>
-        </div>
-      </details>
-    </div>
-
-    <div class="hdr-group hdr-actions" role="group" aria-label="Actions">
-      <button type="button" id="refresh-btn" title="Re-read the latest Claude Code / opencode / pi session data">Read data</button>
-      <button type="button" id="export-btn" title="Export to timester">Export</button>
-      <a href="/settings" id="settings-btn" class="icon-btn" aria-label="Project mappings" title="Project mappings"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
-    </div>
+  <div class="k-chips" id="presets" role="group" aria-label="Date range">
+    <button type="button" class="k-chip" data-preset="today" aria-pressed="false">today</button>
+    <button type="button" class="k-chip" data-preset="week" aria-pressed="false">this week</button>
+    <button type="button" class="k-chip" data-preset="month" aria-pressed="false">this month</button>
+    <button type="button" class="k-chip is-on" data-preset="30d" aria-pressed="true">last 30 days</button>
   </div>
+
+  <span class="k-stepper" role="group" aria-label="Step the range">
+    <button type="button" class="k-chip" id="range-prev" aria-label="Previous period" title="Previous period ( [ )">‹</button>
+    <button type="button" class="k-chip" id="range-next" aria-label="Next period" title="Next period ( ] )">›</button>
+  </span>
+
+  <div class="date-inputs">
+    <label for="from" class="k-muted k-mono">from</label>
+    <input type="date" class="k-field" id="from">
+    <label for="to" class="k-muted k-mono">to</label>
+    <input type="date" class="k-field" id="to">
+  </div>
+
+  <details class="project-filter" id="project-filter">
+    <summary class="k-field" aria-expanded="false">All projects</summary>
+    <div class="project-options" id="project-options">
+      <input type="search" class="k-field" id="project-search" name="project-search" placeholder="Filter projects…" aria-label="Filter projects" autocomplete="off">
+      <div id="project-checkboxes"></div>
+      <p id="project-search-empty" class="k-muted" hidden>No project matches.</p>
+    </div>
+  </details>
+
+  <span class="bar-spacer"></span>
+
+  <span id="read-stamp" class="k-mono k-muted" aria-live="off"></span>
+  <button type="button" class="k-chip" id="refresh-btn" title="Re-read the session data (r)">read</button>
+  <button type="button" class="k-chip" id="export-btn" title="Export to timester (e)">export</button>
+  <a class="k-chip" id="settings-btn" href="/settings" title="Project mappings (g s)">settings</a>
+  <button type="button" class="k-chip" id="calm" title="Calm mode (g m)">calm</button>
+  <button type="button" class="k-chip" id="help-btn" title="Keyboard shortcuts (?)">?</button>
 </header>
 
 <!-- Async progress is announced here: ingest, background digests, mapping saves. -->
-<p id="sr-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+<p id="sr-status" class="k-sr" role="status" aria-live="polite" aria-atomic="true"></p>
 
 <main id="main">
   <div class="overview">
-    <section class="hero" id="hero"></section>
+    <section class="panel hero" id="hero" aria-labelledby="hero-title">
+      <h2 id="hero-title" class="k-h">Leverage</h2>
+      <div id="gauge"></div>
+      <div id="readouts"></div>
+      <p id="hero-top" class="k-muted"></p>
+    </section>
     <!-- Fixed windows ending today; ignores the range and project filter above. -->
-    <section class="windows" aria-labelledby="windows-title">
-      <h2 id="windows-title">Projects worked on</h2>
+    <section class="panel windows" aria-labelledby="windows-title">
+      <h2 id="windows-title" class="k-h">Projects worked on</h2>
       <div id="windows-list"></div>
     </section>
   </div>
 
-  <section class="chart-section">
+  <section class="panel chart-section" aria-labelledby="chart-title">
     <div class="chart-head">
-      <h2>Time per project</h2>
-      <div class="bucket-switch" id="bucket-switch" role="group" aria-label="Chart bucket size">
-        <button type="button" data-bucket="day" class="active" aria-pressed="true">Day</button>
-        <button type="button" data-bucket="week" aria-pressed="false">Week</button>
-        <button type="button" data-bucket="month" aria-pressed="false">Month</button>
+      <h2 id="chart-title" class="k-h">Time per project</h2>
+      <div class="k-chips" id="bucket-switch" role="group" aria-label="Chart bucket size">
+        <button type="button" class="k-chip is-on" data-bucket="day" aria-pressed="true">day</button>
+        <button type="button" class="k-chip" data-bucket="week" aria-pressed="false">week</button>
+        <button type="button" class="k-chip" data-bucket="month" aria-pressed="false">month</button>
       </div>
     </div>
-    <div id="chart"></div>
-    <div id="chart-legend" class="legend"></div>
+    <div class="chart-row">
+      <div class="chart-main">
+        <div id="chart"></div>
+        <div id="chart-legend" class="legend k-chips"></div>
+      </div>
+      <aside class="rhythm" id="rhythm" aria-labelledby="rhythm-title">
+        <h3 id="rhythm-title" class="k-h">Rhythm</h3>
+        <div id="rhythm-grid"></div>
+      </aside>
+    </div>
   </section>
 
-  <section>
-    <h2>Work log</h2>
+  <section class="panel ledger" aria-labelledby="log-title">
+    <h2 id="log-title" class="k-h">Work log</h2>
     <p id="cross-filter" class="cross-filter"></p>
     <div class="table-scroll">
       <table id="days-table">
-        <caption class="visually-hidden">Time and deliverables per project per day</caption>
+        <caption class="k-sr">Time and deliverables per project per day</caption>
         <thead>
           <tr>
-            <th scope="col"><span class="visually-hidden">Show detail</span></th>
+            <th scope="col"><span class="k-sr">Show detail</span></th>
             <th scope="col">Date</th>
             <th scope="col">Project</th>
             <th scope="col">Time</th>
@@ -93,21 +114,51 @@
       </table>
     </div>
     <p id="show-more-host" class="show-more-host"></p>
-    <p id="empty" class="empty" hidden>No activity in this range.</p>
+    <p id="empty" class="k-empty" hidden>No activity in this range.</p>
   </section>
 </main>
 
-<dialog id="export-dialog" aria-labelledby="export-title">
-  <h2 id="export-title">Export to timester</h2>
-  <p class="hint">Your whole history, one entry per work block, in the time zone where you worked. Projects still marked <strong>unmapped</strong> are left out, and a sync removes their earlier entries from timester until you confirm them. In timester, import it with <strong>Sync from ai-worklog</strong>: it replaces only the ai-worklog entries. Never use Merge with this file.</p>
-  <div id="export-skipped" class="hint" hidden></div>
+<dialog id="export-dialog" class="k-dialog" aria-labelledby="export-title">
+  <h2 id="export-title" class="k-dialog-title">Export to timester</h2>
+  <h3 class="k-h">What you get</h3>
+  <p class="k-muted hint">Your whole history, one entry per work block, in the time zone where you worked. Projects still marked <strong>unmapped</strong> are left out, and a sync removes their earlier entries from timester until you confirm them.</p>
+  <!-- Filled by app.js: projects left out until you confirm them in settings. -->
+  <div id="export-skipped" hidden></div>
+  <h3 class="k-h">How to import</h3>
+  <p class="k-muted hint">In timester, use <strong>Sync from ai-worklog</strong>: it replaces only the ai-worklog entries. Never use Merge with this file.</p>
   <div class="dialog-actions">
-    <button type="button" id="export-download">Download JSON</button>
-    <button type="button" id="export-close">Close</button>
+    <button type="button" class="k-btn is-primary" id="export-download">Download JSON</button>
+    <button type="button" class="k-btn" id="export-close">Close</button>
   </div>
 </dialog>
 
-<script src="charts.js"></script>
-<script src="app.js"></script>
+<dialog id="help" class="k-dialog" aria-labelledby="help-title">
+  <h2 id="help-title" class="k-dialog-title">Keyboard shortcuts</h2>
+  <table>
+    <tbody>
+      <tr><td><kbd class="k-kbd">1</kbd> <kbd class="k-kbd">2</kbd> <kbd class="k-kbd">3</kbd> <kbd class="k-kbd">4</kbd></td><td>presets</td></tr>
+      <tr><td><kbd class="k-kbd">[</kbd> <kbd class="k-kbd">]</kbd></td><td>previous / next period</td></tr>
+      <tr><td><kbd class="k-kbd">d</kbd> <kbd class="k-kbd">w</kbd> <kbd class="k-kbd">m</kbd></td><td>chart bucket</td></tr>
+      <tr><td><kbd class="k-kbd">r</kbd></td><td>read data</td></tr>
+      <tr><td><kbd class="k-kbd">e</kbd></td><td>export</td></tr>
+      <tr><td><kbd class="k-kbd">/</kbd></td><td>project filter</td></tr>
+      <tr><td><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd></td><td>move the row cursor</td></tr>
+      <tr><td><kbd class="k-kbd">Enter</kbd> <kbd class="k-kbd">o</kbd></td><td>open or close the row</td></tr>
+      <tr><td><kbd class="k-kbd">Esc</kbd></td><td>close</td></tr>
+      <tr><td><kbd class="k-kbd">g</kbd> <kbd class="k-kbd">s</kbd></td><td>settings</td></tr>
+      <tr><td><kbd class="k-kbd">g</kbd> <kbd class="k-kbd">m</kbd></td><td>calm mode</td></tr>
+      <tr><td><kbd class="k-kbd">?</kbd></td><td>this list</td></tr>
+    </tbody>
+  </table>
+  <p class="k-muted">A two-key chord has one second. Keys are off while a field has focus.</p>
+  <div class="dialog-actions">
+    <button type="button" class="k-btn" id="help-close">Close</button>
+  </div>
+</dialog>
+
+<script src="/charts.js"></script>
+<script src="/app.js"></script>
+<script src="/instruments.js"></script>
+<script src="/fx.js"></script>
 </body>
 </html>
