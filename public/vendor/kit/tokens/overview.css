@@ -1,0 +1,11 @@
+/* Overview brand tokens for kit.css */
+:root {
+  color-scheme: dark;
+  --bg: #0b0d12; --surface: #12151c; --line: rgba(255,255,255,.12); --line-hover: rgba(255,255,255,.25);
+  --fg: #e8eaf0; --muted: #a3a9b5; --accent: #9ecfff; --on-accent: #0b0d12; --glow: rgba(158,207,255,.25); --backdrop: rgba(0,0,0,.6);
+  --live: #4ade80; --busy: #fbbf24; --waiting: #f87171; --warn: #fbbf24; --danger: #f87171;
+  --t-fast: 180ms; --t-tick: 400ms;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: 6px; --radius: 8px; --radius-md: 10px; --radius-lg: 12px;
+}

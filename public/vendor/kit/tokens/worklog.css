@@ -1,0 +1,11 @@
+/* Worklog brand tokens for kit.css */
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0c; --surface: #141416; --line: rgba(242,230,196,.10); --line-hover: #8f8b80;
+  --fg: #ecebe6; --muted: #a6a39a; --accent: #f2e6c4; --on-accent: #0a0a0c; --glow: rgba(242,230,196,.22); --backdrop: rgba(0,0,0,.65);
+  --live: #4ade80; --busy: #f0a742; --waiting: #ff6b6b; --warn: #f0a742; --danger: #ff6b6b;
+  --t-fast: 160ms; --t-tick: 500ms;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: 4px; --radius: 6px; --radius-md: 8px; --radius-lg: 10px;
+}
