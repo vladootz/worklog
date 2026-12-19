@@ -173,7 +173,7 @@ Press `?` on the dashboard for the same list. Keys do nothing while a text or da
 | Keys | Action |
 | --- | --- |
 | `1` `2` `3` `4` | Date presets: today, this week, this month, last 30 days |
-| `[` `]` | Previous / next period |
+| `[` `]` | Previous / next period: one day, week or month after a preset, else the range's own length |
 | `d` `w` `m` | Chart bucket: day, week, month |
 | `r` | Read data |
 | `e` | Export |
@@ -233,7 +233,7 @@ To get a new digest for a day, open the day detail and click **Regenerate now** 
 
 The digest input is only prompts, titles, commit messages and diff stats, never full transcripts. Only `ingest.php` calls Ollama, never a web request. If Ollama does not run, ingest skips the digests.
 
-The digest window is 30 days, the same as the default range of the dashboard. As a result, every day that the dashboard shows by default can have a digest.
+The digest window is today and the 30 days before it, which covers the default range of the dashboard (the current month to date). As a result, every day that the dashboard shows by default can have a digest.
 
 ## Projects and mappings
 

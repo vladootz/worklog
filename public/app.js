@@ -1,10 +1,11 @@
 'use strict';
 
 const state = {
-  from: isoDate(daysAgo(29)),
+  from: isoDate(monthStart(new Date())),
   to: isoDate(new Date()),
   projects: [], // selected project ids; empty = all
   bucket: 'day',
+  unit: 'month', // calendar unit the arrows step by; null = the range's own length
   presetFromUrl: false,
 };
 
@@ -108,6 +109,7 @@ function isoDate(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d; }
+function monthStart(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
 function reducedMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
 // Shift an ISO date by whole days in UTC, so DST and the browser zone cannot move it.
 function addDays(iso, n) {
@@ -186,7 +188,8 @@ function renderHero(sum) {
 }
 function rangeLabel() {
   const active = document.querySelector('#presets .k-chip.is-on');
-  return active ? active.textContent.toLowerCase() : `${state.from} → ${state.to}`;
+  if (active) return active.textContent.toLowerCase();
+  return state.from === state.to ? state.from : `${state.from} → ${state.to}`;
 }
 function topProjects(projects) {
   return projects.slice(0, 3).map(p => p.name).join(', ') || '—';
@@ -646,6 +649,8 @@ document.getElementById('to').value = state.to;
 document.getElementById('from').addEventListener('change', e => { state.from = e.target.value; clearPreset(); load(); });
 document.getElementById('to').addEventListener('change', e => { state.to = e.target.value; clearPreset(); load(); });
 
+const PRESET_UNITS = { today: 'day', week: 'week', month: 'month', '30d': null };
+
 // Visual state and the exposed state are set together so they cannot drift.
 function setPressed(btn, group) {
   document.querySelectorAll(group).forEach(b => {
@@ -656,21 +661,19 @@ function setPressed(btn, group) {
 }
 function clearPreset() {
   setPressed(null, '#presets .k-chip');
+  state.unit = null;
+}
+function presetStart(preset, now) {
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7)); // Monday start
+  return { today: now, week: monday, month: monthStart(now), '30d': daysAgo(29) }[preset];
 }
 document.querySelectorAll('#presets .k-chip').forEach(btn => btn.addEventListener('click', () => {
   setPressed(btn, '#presets .k-chip');
   const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7)); // Monday start
-  const ranges = {
-    today: [now, now],
-    week: [monday, now],
-    month: [new Date(now.getFullYear(), now.getMonth(), 1), now],
-    '30d': [daysAgo(29), now],
-  };
-  const [f, t] = ranges[btn.dataset.preset];
-  state.from = isoDate(f);
-  state.to = isoDate(t);
+  state.unit = PRESET_UNITS[btn.dataset.preset];
+  state.from = isoDate(presetStart(btn.dataset.preset, now));
+  state.to = isoDate(now);
   document.getElementById('from').value = state.from;
   document.getElementById('to').value = state.to;
   load();
@@ -682,16 +685,43 @@ document.querySelectorAll('#bucket-switch .k-chip').forEach(btn => btn.addEventL
   load();
 }));
 
-// Moves the range by its own length in days, both ends together.
+// Moves the range one calendar unit when a preset chose one (day, week, month),
+// else by its own length in days. It never steps past today; the period that
+// holds today ends at today and lights its preset chip again.
 function stepRange(dir) {
   if (!validIsoDate(state.from) || !validIsoDate(state.to) || state.from > state.to) return;
   const utc = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
-  const len = Math.round((utc(state.to) - utc(state.from)) / 86400000) + 1;
-  state.from = addDays(state.from, dir * len);
-  state.to = addDays(state.to, dir * len);
+  const today = isoDate(new Date());
+  let from, to;
+  if (state.unit === 'day') {
+    from = to = addDays(state.from, dir);
+  } else if (state.unit === 'week') {
+    from = addDays(state.from, dir * 7);
+    to = addDays(from, 6);
+  } else if (state.unit === 'month') {
+    const [y, m] = state.from.split('-').map(Number);
+    from = new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 10);
+    to = new Date(Date.UTC(y, m + dir, 0)).toISOString().slice(0, 10);
+  } else {
+    const len = Math.round((utc(state.to) - utc(state.from)) / 86400000) + 1;
+    from = addDays(state.from, dir * len);
+    to = addDays(state.to, dir * len);
+  }
+  if (state.unit && from > today) { announce('No later period.'); return; }
+  const unit = state.unit;
+  const current = unit && to >= today;
+  if (current) {
+    to = today;
+    const preset = Object.keys(PRESET_UNITS).find(k => PRESET_UNITS[k] === unit);
+    setPressed(document.querySelector(`#presets .k-chip[data-preset="${preset}"]`), '#presets .k-chip');
+  } else {
+    clearPreset();
+  }
+  state.unit = unit;
+  state.from = from;
+  state.to = to;
   document.getElementById('from').value = state.from;
   document.getElementById('to').value = state.to;
-  clearPreset();
   announce(`Range ${state.from} to ${state.to}.`);
   load();
 }

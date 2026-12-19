@@ -187,8 +187,8 @@ the list the user sees; keep it and this map in step.
 
 | Keys | Action |
 | --- | --- |
-| `1` `2` `3` `4` | Date presets: today, this week, this month, last 30 days |
-| `[` `]` | Previous / next period (the range moves by its own length) |
+| `1` `2` `3` `4` | Date presets: today, this week, this month (the default), last 30 days |
+| `[` `]` | Previous / next period: one day, week or month after a preset, else the range's own length; never past today |
 | `d` `w` `m` | Chart bucket: day, week, month |
 | `r` | Read data |
 | `e` | Export dialog |
@@ -228,8 +228,8 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   a 30-day `/api/days` response ~85 KB heavier. Don't "fix" the truncation without a reason.
 - **Session `title` is not a deliverable.** Claude Code seeds it from the first prompt, so it
   often *is* prompt text. `looksLikePrompt()` in `app.js` filters it; commits rank above it.
-- `Config::digestDays` must cover the dashboard's default range (currently both 30), or visible
-  days can never have a digest.
+- `Config::digestDays` must cover the dashboard's default range (month to date, up to 31 days;
+  the digest window is today and the 30 days before), or visible days can never have a digest.
 - Ollama being down is not an error — digests are skipped and everything else works. The server is
   the Mac mini over Tailscale (`Config::$ollamaUrl`), with the model opencode and pi use; this laptop
   runs no Ollama.
@@ -247,7 +247,7 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
 - **The "Projects worked on" panel ignores the range and project filter.** `loadWindows()` runs at
   start and in `reloadAll()` only; `renderWindows()` re-opens the lists that were open. Its month
   row is 30 days (the "Last 30 days" preset), and the hero's project time sums displayed
-  per-project minutes so the two figures agree side by side.
+  per-project minutes so the two figures agree side by side on that preset.
 - **A repaint of the same range must preserve the user's page state.** `renderDays()` compares
   `currentQueryKey()`; on a match it keeps `shownDays` and the cross-filter and re-opens the detail
   rows by project+date (`openRowKeys()` / `restoreOpenRows()`), never by index. Only a real range or
