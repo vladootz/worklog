@@ -6,21 +6,36 @@
 
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
 
+// Static files carry no Cache-Control here, so a changed script could pair with a cached
+// stylesheet; the mtime in the query makes every change a new URL.
+function servePage(string $file): void
+{
+    $html = (string) file_get_contents($file);
+    $html = preg_replace_callback(
+        '~\b(href|src)="(/[^"?#]+\.(?:css|js))"~',
+        function (array $m): string {
+            $asset = __DIR__ . $m[2];
+            $v = is_file($asset) ? (string) filemtime($asset) : '';
+            return $v === '' ? $m[0] : $m[1] . '="' . $m[2] . '?v=' . $v . '"';
+        },
+        $html
+    );
+    header('Content-Type: text/html; charset=utf-8');
+    echo $html;
+    exit;
+}
+
 if (!str_starts_with($uri, '/api/')) {
     if (PHP_SAPI === 'cli-server' && $uri !== '/' && is_file(__DIR__ . $uri)) {
         return false; // built-in server handles the static file itself
     }
     // Under nginx existing static files never reach PHP (LocalValetDriver serves them).
     if ($uri === '/' || $uri === '/index.html') {
-        header('Content-Type: text/html; charset=utf-8');
-        readfile(__DIR__ . '/index.html');
-        exit;
+        servePage(__DIR__ . '/index.html');
     }
     // Settings is a standalone page, not a dialog on the dashboard.
     if ($uri === '/settings' || $uri === '/settings.html') {
-        header('Content-Type: text/html; charset=utf-8');
-        readfile(__DIR__ . '/settings.html');
-        exit;
+        servePage(__DIR__ . '/settings.html');
     }
     http_response_code(404);
     header('Content-Type: text/plain');
