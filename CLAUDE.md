@@ -267,9 +267,10 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
 - **Apple's `sqlite3 -readonly` cannot open the WAL database when no `-wal` file exists** (macOS ships
   3.43.2, which fails with `unable to open database file (14)`; so does `file:…?mode=ro`). The two side
   files vanish whenever the last read-write connection closes, so the check works one minute and fails the
-  next. For a read-only look use `/opt/homebrew/opt/sqlite/bin/sqlite3 -readonly ai-worklog.db` (keg-only,
-  not on PATH) or, while no ingest runs, `sqlite3 "file:ai-worklog.db?immutable=1"`. PHP's SQLite (3.55)
-  creates the side files itself, so `OpencodeSource` and the web layer are not affected.
+  next. Homebrew's sqlite3 (3.55, linked with `brew link --force sqlite`, so `which sqlite3` must print
+  `/opt/homebrew/bin/sqlite3`) creates the side files itself and works; so does PHP's SQLite, so
+  `OpencodeSource` and the web layer are not affected. On a Mac without the link, use
+  `sqlite3 "file:ai-worklog.db?immutable=1"` while no ingest runs.
 - **No presence samples → the plain rule, byte for byte.** `Timeline::writeBlocks()` sends such sessions
   through `Coalesce::blocks()`; `presenceBlocks()` must also equal it when nothing is covered. History
   from before the sampler was installed depends on this. Away time is cut from `core` too (agent
