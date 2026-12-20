@@ -280,6 +280,12 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   `TimesterReplace` matches on name + client — name-only matching put an entry under the wrong
   client once. An ai-worklog export has the same JSON shape as a timester backup: `bin/timester-replace`
   refuses input holding only ai-worklog entries, because a replace import of it wipes timester.
+- **opencode 2.x moved its tables.** On 2026-10-13 `session`, `message` and `part` froze and
+  `session_v2`, `session_message` and `session_part` took over (the old rows were copied with the
+  same timestamps). `OpencodeSource::pickTables()` reads the new set when `session_v2` exists, else
+  the old one. Differences: the role is the `type` column (`json_extract(data, '$.role')` before), a
+  user message carries its prompt in `data.text` (no join on parts), and `session_message` also logs
+  `idle`, `system`, `synthetic` and switch rows, so only `user` and `assistant` rows become events.
 - **opencode can move a session to another directory without bumping `time_updated`**, so the
   watermark never re-ingests it and the old project keeps the time. A full re-ingest (delete
   `ingest_state` rows and the `opencode_watermark` setting) picks it up. Deleting the

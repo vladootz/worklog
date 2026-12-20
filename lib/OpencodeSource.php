@@ -10,6 +10,8 @@
 class OpencodeSource
 {
     private ?SQLite3 $src = null;
+    /** opencode 2.x froze `session`/`message` and writes `session_v2`/`session_message`. */
+    private array $t = ['session' => 'session', 'message' => 'message'];
 
     public function __construct(
         private Db $db,
@@ -28,8 +30,8 @@ class OpencodeSource
 
         // Top-level sessions whose own or children's updates passed the watermark.
         $rows = $this->srcQuery(
-            'SELECT s.*, COALESCE((SELECT MAX(c.time_updated) FROM session c WHERE c.parent_id = s.id), 0) AS child_updated
-             FROM session s WHERE s.parent_id IS NULL'
+            "SELECT s.*, COALESCE((SELECT MAX(c.time_updated) FROM {$this->t['session']} c WHERE c.parent_id = s.id), 0) AS child_updated
+             FROM {$this->t['session']} s WHERE s.parent_id IS NULL"
         );
         $stats = ['sessions' => 0, 'skipped' => 0];
         $newWatermark = $watermark;
@@ -58,7 +60,8 @@ class OpencodeSource
             $src = new SQLite3($this->config->opencodeDb, SQLITE3_OPEN_READONLY);
             $src->enableExceptions(true); // warning mode deprecated since 8.3; lazy WAL failures must throw so the snapshot fallback engages
             $src->busyTimeout(3000);
-            $src->querySingle('SELECT COUNT(*) FROM session'); // probe: WAL readonly can fail lazily
+            $this->pickTables($src);
+            $src->querySingle("SELECT COUNT(*) FROM {$this->t['session']}"); // probe: WAL readonly can fail lazily
             return $src;
         } catch (\Throwable $e) {
             // Live DB locked/unreadable: read a snapshot copy instead (still never writes source).
@@ -69,8 +72,24 @@ class OpencodeSource
                     copy($this->config->opencodeDb . $suffix, $tmp . $suffix);
                 }
             }
-            return new SQLite3($tmp, SQLITE3_OPEN_READONLY);
+            $src = new SQLite3($tmp, SQLITE3_OPEN_READONLY);
+            $this->pickTables($src);
+            return $src;
         }
+    }
+
+    private function pickTables(SQLite3 $src): void
+    {
+        $v2 = (int) $src->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'");
+        $this->t = $v2 > 0
+            ? ['session' => 'session_v2', 'message' => 'session_message']
+            : ['session' => 'session', 'message' => 'message'];
+    }
+
+    /** SQL for a message's role: a column in opencode 2.x, inside the JSON before. */
+    private function roleExpr(): string
+    {
+        return $this->t['message'] === 'session_message' ? 'type' : "json_extract(data, '$.role')";
     }
 
     private function srcQuery(string $sql, array $params = []): array
@@ -101,7 +120,7 @@ class OpencodeSource
         $cost = (float) $s['cost'];
         $tokensIn = (int) $s['tokens_input'];
         $tokensOut = (int) $s['tokens_output'];
-        foreach ($this->srcQuery('SELECT id, cost, tokens_input, tokens_output FROM session WHERE parent_id = ?', [$s['id']]) as $child) {
+        foreach ($this->srcQuery("SELECT id, cost, tokens_input, tokens_output FROM {$this->t['session']} WHERE parent_id = ?", [$s['id']]) as $child) {
             $ids[] = $child['id'];
             $cost += (float) $child['cost'];
             $tokensIn += (int) $child['tokens_input'];
@@ -110,9 +129,12 @@ class OpencodeSource
 
         $events = [];
         $prompts = [];
+        // session_message also logs idle, system and switch rows; only turns are activity.
+        $role = $this->roleExpr();
         foreach ($ids as $sid) {
             foreach ($this->srcQuery(
-                "SELECT time_created, time_updated, json_extract(data, '$.role') AS role FROM message WHERE session_id = ?",
+                "SELECT time_created, time_updated, $role AS role FROM {$this->t['message']}
+                 WHERE session_id = ? AND $role IN ('user', 'assistant')",
                 [$sid]
             ) as $m) {
                 $events[] = intdiv((int) $m['time_created'], 1000);
@@ -129,13 +151,18 @@ class OpencodeSource
         }
         sort($events);
 
-        $firstPrompt = $this->srcQuery(
-            "SELECT p.data FROM message m JOIN part p ON p.message_id = m.id
-             WHERE m.session_id = ? AND json_extract(m.data, '$.role') = 'user'
-               AND json_extract(p.data, '$.type') = 'text'
-             ORDER BY m.time_created, p.id LIMIT 1",
-            [$s['id']]
-        );
+        $firstPrompt = $this->t['message'] === 'session_message'
+            ? $this->srcQuery(
+                "SELECT data FROM session_message WHERE session_id = ? AND type = 'user' ORDER BY seq LIMIT 1",
+                [$s['id']]
+            )
+            : $this->srcQuery(
+                "SELECT p.data FROM message m JOIN part p ON p.message_id = m.id
+                 WHERE m.session_id = ? AND json_extract(m.data, '$.role') = 'user'
+                   AND json_extract(p.data, '$.type') = 'text'
+                 ORDER BY m.time_created, p.id LIMIT 1",
+                [$s['id']]
+            );
         $promptText = null;
         if ($firstPrompt !== []) {
             $text = json_decode($firstPrompt[0]['data'], true)['text'] ?? null;
