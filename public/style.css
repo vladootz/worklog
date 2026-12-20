@@ -284,7 +284,6 @@ dialog:not([open]) { display: none; }
 /* ---------- settings page ---------- */
 .settings-main { max-width: 1100px; }
 .page-title { font-size: 13px; margin: 0; }
-.inline-check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mapping-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .mapping-controls .k-field[type="search"] { flex: 1 1 260px; min-width: 0; }
 .mapping-panel { margin-top: 14px; padding: 10px 20px 16px; }

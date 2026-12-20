@@ -38,7 +38,11 @@
     <div class="mapping-controls">
       <label for="mapping-search" class="k-sr">Search directory, project or client</label>
       <input type="search" class="k-field" id="mapping-search" name="mapping-search" placeholder="Search directory, project or client">
-      <label class="inline-check k-muted"><input type="checkbox" id="unmapped-only" name="unmapped-only"> Unmapped only</label>
+      <div class="k-chips" id="mapping-filter" role="group" aria-label="Show">
+        <button type="button" class="k-chip is-on" data-filter="all" aria-pressed="true">all</button>
+        <button type="button" class="k-chip" data-filter="unmapped" aria-pressed="false" title="Directories the export skips until you confirm them">unmapped</button>
+        <button type="button" class="k-chip" data-filter="no-client" aria-pressed="false" title="Projects that export without a client">no client</button>
+      </div>
       <span id="mapping-count" class="k-muted k-mono" role="status" aria-live="polite"></span>
     </div>
     <div class="mapping-panel panel">

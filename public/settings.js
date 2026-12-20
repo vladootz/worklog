@@ -23,12 +23,14 @@ async function getJSON(url) {
 // search filter is the way around a long list. Revisit only if it ever grows
 // into the thousands.
 let allMappings = [];
+let filter = 'all'; // all | unmapped | no-client
+const FILTER_LABELS = { all: '', unmapped: ' · unmapped', 'no-client': ' · no client' };
 
 function filteredMappings() {
   const q = document.getElementById('mapping-search').value.trim().toLowerCase();
-  const unmappedOnly = document.getElementById('unmapped-only').checked;
   return allMappings.filter(m => {
-    if (unmappedOnly && !Number(m.auto)) return false;
+    if (filter === 'unmapped' && !Number(m.auto)) return false;
+    if (filter === 'no-client' && (m.client || Number(m.ignored))) return false;
     if (!q) return true;
     return `${m.dir} ${m.project} ${m.client || ''}`.toLowerCase().includes(q);
   });
@@ -40,7 +42,7 @@ function renderMappings() {
   const box = document.getElementById('mappings');
 
   document.getElementById('mapping-count').textContent =
-    `${list.length} of ${allMappings.length} mapping${allMappings.length === 1 ? '' : 's'}`;
+    `${list.length} of ${allMappings.length} mapping${allMappings.length === 1 ? '' : 's'}${FILTER_LABELS[filter]}`;
 
   if (!list.length) {
     box.innerHTML = '<p class="k-empty">No mapping matches that search.</p>';
@@ -113,7 +115,15 @@ function renderMappings() {
 document.getElementById('mapping-search').addEventListener('input', () => {
   renderMappings();
 });
-document.getElementById('unmapped-only').addEventListener('change', () => {
+document.getElementById('mapping-filter').addEventListener('click', e => {
+  const chip = e.target.closest('[data-filter]');
+  if (!chip) return;
+  filter = chip.dataset.filter;
+  document.querySelectorAll('#mapping-filter [data-filter]').forEach(c => {
+    const on = c === chip;
+    c.classList.toggle('is-on', on);
+    c.setAttribute('aria-pressed', String(on));
+  });
   renderMappings();
 });
 
