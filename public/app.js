@@ -431,9 +431,10 @@ function renderShowMore(totalDays) {
  * filesystem path, a URL or a slash-command is prompt text wearing a title's
  * clothes. Raw prompts never belong in a column labelled "Delivered".
  */
-function looksLikePrompt(s) {
+function looksLikePrompt(s, prompt) {
   const t = String(s ?? '').trim();
   if (!t || t.length > 90) return true;
+  if (prompt && t === firstLine(prompt).trim()) return true; // the title is the prompt verbatim
   if (t.startsWith('/')) return true;                 // slash command
   if (/https?:\/\//.test(t)) return true;             // pasted URL
   if (/(^|\s)[~/][\w.\/-]{6,}/.test(t)) return true;   // absolute or ~ path
@@ -456,7 +457,7 @@ function deliveredCell(r, i) {
     return `<span class="from-commits" title="From commit messages">${esc(shown)}</span>${more}`;
   }
   const title = r.sessions[0]?.title;
-  if (!looksLikePrompt(title)) {
+  if (!looksLikePrompt(title, r.sessions[0]?.first_prompt)) {
     return `<span class="k-muted">${esc(firstLine(title))}</span>`;
   }
   return `<button type="button" class="k-btn gen-digest" data-i="${i}">Generate digest</button>`;
@@ -550,6 +551,9 @@ function renderProjectFilter(projects) {
   box.innerHTML = projects.filter(p => !Number(p.ignored)).map(p => `
     <label><input type="checkbox" id="pf-${Number(p.id)}" name="pf-${Number(p.id)}" value="${Number(p.id)}" ${state.projects.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>
   `).join('');
+  // A selection that came from the URL must label the summary too, not only a change.
+  document.querySelector('#project-filter summary').textContent =
+    state.projects.length ? `${state.projects.length} project(s)` : 'All projects';
   box.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
     state.projects = [...box.querySelectorAll('input:checked')].map(i => Number(i.value));
     document.querySelector('#project-filter summary').textContent =

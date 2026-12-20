@@ -228,7 +228,8 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   fallback for a missing title, and the UI shows ≤110 chars of that; shipping whole prompts made
   a 30-day `/api/days` response ~85 KB heavier. Don't "fix" the truncation without a reason.
 - **Session `title` is not a deliverable.** Claude Code seeds it from the first prompt, so it
-  often *is* prompt text. `looksLikePrompt()` in `app.js` filters it; commits rank above it.
+  often *is* prompt text. `looksLikePrompt()` in `app.js` filters it, and a title equal to the first line of
+  `first_prompt` counts as a prompt; commits rank above it.
 - `Config::digestDays` must cover the dashboard's default range (month to date, up to 31 days;
   the digest window is today and the 30 days before), or visible days can never have a digest.
 - Ollama being down is not an error — digests are skipped and everything else works. The server is
