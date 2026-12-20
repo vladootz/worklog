@@ -464,7 +464,9 @@ function deliveredCell(r, i) {
 
 function firstLine(s) {
   const line = String(s ?? '').split('\n').find(l => l.trim()) ?? '';
-  return line.length > 110 ? line.slice(0, 110) + '…' : line;
+  if (line.length <= 110) return line;
+  const cut = line.lastIndexOf(' ', 110);
+  return line.slice(0, cut > 60 ? cut : 110).replace(/[\s,;:.\-–]+$/, '') + '…';
 }
 
 // Digests are bullet lists, and the model is inconsistent about the marker —
