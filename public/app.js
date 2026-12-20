@@ -210,13 +210,22 @@ async function loadWindows() {
       `<p class="k-muted">Could not load: ${esc(e.message || e)}</p>`;
   }
 }
+function windowMinutes(w) {
+  return w.projects.reduce((a, p) => a + displayedMinutes(p.seconds), 0);
+}
+
 function renderWindows(windows) {
   const list = document.getElementById('windows-list');
   const open = new Set([...list.querySelectorAll('details[open]')].map(d => d.dataset.key));
   list.innerHTML = `<div class="window-head k-h" aria-hidden="true">
       <span>Window</span><span class="window-count">Proj.</span><span class="window-hours">Time</span>
       <span class="window-top">Most time</span><span></span>
-    </div>` + windows.map(w => {
+    </div>` + windows.filter((w, i) => {
+    // A window that repeats the one before it says nothing new (the data starts within it).
+    if (!i) return true;
+    const prev = windows[i - 1];
+    return w.projects.length !== prev.projects.length || windowMinutes(w) !== windowMinutes(prev);
+  }).map(w => {
     const n = w.projects.length;
     const mins = w.projects.map(p => displayedMinutes(p.seconds));
     const total = mins.reduce((a, b) => a + b, 0); // the row total is the sum of the list below it
