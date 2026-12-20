@@ -50,7 +50,9 @@ function renderMappings() {
   box.innerHTML = `
     <datalist id="project-names">${[...new Set(allMappings.map(m => m.project))]
       .map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="mapping-row mapping-head k-h"><span>Directory</span><span>Project</span><span>Client</span><span>Ignore</span><span>Status</span></div>
+    <datalist id="client-names">${[...new Set(allMappings.map(m => m.client).filter(Boolean))]
+      .map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="mapping-row mapping-head k-h"><span>Directory</span><span>Project</span><span>Client</span><span>Ignore</span></div>
   ` + list.map(m => {
     const i = allMappings.indexOf(m);
     return `
@@ -59,7 +61,7 @@ function renderMappings() {
       <label class="k-sr" for="m-project-${i}">Project for ${esc(m.dir)}</label>
       <input type="text" class="m-project k-field" id="m-project-${i}" name="m-project-${i}" list="project-names" value="${esc(m.project)}">
       <label class="k-sr" for="m-client-${i}">Client for ${esc(m.dir)}</label>
-      <input type="text" class="m-client k-field" id="m-client-${i}" name="m-client-${i}" value="${esc(m.client || '')}" placeholder="—">
+      <input type="text" class="m-client k-field" id="m-client-${i}" name="m-client-${i}" list="client-names" value="${esc(m.client || '')}" placeholder="—">
       <span class="ignore-cell">
         <label class="k-sr" for="m-ignored-${i}">Ignore ${esc(m.dir)}</label>
         <input type="checkbox" class="m-ignored" id="m-ignored-${i}" name="m-ignored-${i}" ${Number(m.ignored) ? 'checked' : ''}>

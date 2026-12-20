@@ -289,7 +289,7 @@ dialog:not([open]) { display: none; }
 .mapping-controls .k-field[type="search"] { flex: 1 1 260px; min-width: 0; }
 .mapping-panel { margin-top: 14px; padding: 10px 20px 16px; }
 .mapping-row {
-  display: grid; grid-template-columns: 1fr 170px 130px 56px 120px; gap: 8px;
+  display: grid; grid-template-columns: 1fr 200px 200px 56px; gap: 8px;
   align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line);
 }
 /* The column head follows the list down the page. */
@@ -307,7 +307,9 @@ dialog:not([open]) { display: none; }
 }
 .mapping-row .dir:hover, .mapping-row .dir:focus-within { overflow: visible; white-space: normal; word-break: break-word; }
 .mapping-row .k-field { width: 100%; }
-.save-state { font-size: 12px; min-height: 1em; }
+/* The save state takes a line under its row only once there is something to say. */
+.save-state { grid-column: 1 / -1; font-size: 12px; }
+.save-state:empty { display: none; }
 .save-state.saving { color: var(--muted); }
 .save-state.saved { color: var(--fg); }
 .save-state.failed { color: var(--danger); }
