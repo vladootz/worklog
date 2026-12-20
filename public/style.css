@@ -3,6 +3,7 @@
   --control: #74716a;      /* every interactive border: 3.9:1 on --bg */
   --chart-grid: #26262a;   /* recessive hairline for the SVG grid */
   --raised: #1d1d21;       /* dropdowns above the surface */
+  --k-viz-grid: var(--chart-grid); /* the kit chart reads this one */
 }
 
 /* ---------- page and graticule ---------- */

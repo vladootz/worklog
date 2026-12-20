@@ -1,4 +1,4 @@
-/* Worklog brand tokens for kit.css */
+/* Lume brand tokens for kit.css: the one brand of every app */
 :root {
   color-scheme: dark;
   --bg: #0a0a0c; --surface: #141416; --line: rgba(242,230,196,.10); --line-hover: #8f8b80;
