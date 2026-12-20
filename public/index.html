@@ -11,10 +11,10 @@
 <link rel="stylesheet" href="/vendor/kit/tokens/lume.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="k-page">
+<body class="k-page k-grat">
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header class="k-bar" id="bar">
+<header class="k-bar k-dim" id="bar">
   <a class="k-brand" href="/">ai-worklog</a>
 
   <div class="k-chips" id="presets" role="group" aria-label="Date range">
@@ -67,13 +67,13 @@
       <p id="hero-top" class="k-muted"></p>
     </section>
     <!-- Fixed windows ending today; ignores the range and project filter above. -->
-    <section class="panel windows" aria-labelledby="windows-title">
+    <section class="panel windows k-dim" aria-labelledby="windows-title">
       <h2 id="windows-title" class="k-h">Projects worked on</h2>
       <div id="windows-list"></div>
     </section>
   </div>
 
-  <section class="panel chart-section" aria-labelledby="chart-title">
+  <section class="panel chart-section k-sweep" aria-labelledby="chart-title">
     <div class="chart-head">
       <h2 id="chart-title" class="k-h">Time per project</h2>
       <div class="k-chips" id="bucket-switch" role="group" aria-label="Chart bucket size">
@@ -94,7 +94,7 @@
     </div>
   </section>
 
-  <section class="panel ledger" aria-labelledby="log-title">
+  <section class="panel ledger k-dim" aria-labelledby="log-title">
     <h2 id="log-title" class="k-h">Work log</h2>
     <p id="cross-filter" class="cross-filter"></p>
     <div class="table-scroll">
@@ -160,6 +160,7 @@
 <script src="/charts.js"></script>
 <script src="/app.js"></script>
 <script src="/instruments.js"></script>
+<script src="/vendor/kit/kit-fx.js"></script>
 <script src="/fx.js"></script>
 </body>
 </html>
