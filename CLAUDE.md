@@ -29,12 +29,12 @@ DOM layer are all hand-rolled on purpose.
 | `presence.log` | `<epoch> <idle_seconds> <zone>` per minute (older lines have no zone). Personal data: gitignored, outside `public/`, refused by `archive.sh`. |
 | `lib/TimesterExport.php` | Timester sync file: one entry per merged work block, real start/end, `tz` = zone at block start, the day's digest as description, skips projects whose dirs are all `auto = 1`. `sync()` = first day → today + `source: "ai-worklog"`/`through`; `/api/export/timester` always returns it. `skipped()` (same rule, `unmappedIds()`) feeds `/api/export/skipped`, which the Export dialog lists. |
 | `lib/TimesterReplace.php`, `bin/timester-replace` | Rebuild a timester backup so every `ai-worklog` entry equals a fresh export (after renames/client changes). Reads a backup, writes a new file, never touches timester. |
-| `public/index.php` | Front controller. `/api/*` JSON; `/settings` and `/` serve their HTML; everything else static. |
+| `public/index.php` | Front controller. `/api/*` JSON; `/settings` and `/` serve their HTML through `servePage()`, which appends `?v=<mtime>` to every local CSS/JS link (static files get no `Cache-Control` under nginx, and a cached old script once broke the settings grid); everything else static. |
 | `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. `app.js` loads the data and renders the readouts, the filters and the work log. `charts.js` draws the bar chart. `style.css` holds only worklog rules. Both pages link the stylesheets in this order: `/vendor/kit/kit.css`, `/vendor/kit/tokens/worklog.css`, `/style.css`. |
 | `public/instruments.js` | The instruments: the leverage gauge, the readout tween, the rhythm heatmap and one day tape per work-log day. It draws on the `worklog:render` and `worklog:days` events. |
 | `public/fx.js` | Page behaviour on both pages: calm, paused, ambient, the keyboard map, the help dialog, the row cursor, the `read` stamp, the title and the favicon. |
 | `public/vendor/kit/` | A synced copy of the shared UI kit: `kit.css`, the brand files, `kit.js` (not loaded) and the JetBrains Mono font. Never edit it by hand. Change the kit in `~/projects/kit`, then run `bin/kit sync` there. |
-| `public/settings.html`, `settings.js` | The `/settings` page: tabbed (one tab today — project mappings), built so a new setting is a new panel. Self-contained on purpose (no bundler); re-declares `esc`/`announce`/`getJSON`. It also loads `fx.js`. |
+| `public/settings.html`, `settings.js` | The `/settings` page: tabbed (one tab today — project mappings), built so a new setting is a new panel. The mapping list has four columns; the save state is a full-width line under its row, shown only while it has text; the chips all / unmapped / no client filter the fetched array (`filter`), on top of the search. Self-contained on purpose (no bundler); re-declares `esc`/`announce`/`getJSON`. It also loads `fx.js`. |
 | `ai-worklog.db` | SQLite. Gitignored. Your permanent archive — Claude Code deletes transcripts after `cleanupPeriodDays`. |
 | `_plans/` | Blueprints. Read the newest before starting related work. Never committed: this repository is public. |
 | `_res/` | Task resources and temporary files. Never committed. |
@@ -120,7 +120,7 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
   .window .window-* .chart-section .chart-head .chart-row .chart-main .legend .rhythm .rhythm-* .ledger
   .table-scroll .day-head .day-tape .tape .tape-* .day-row .detail .detail-inner .detail-delivered
   .disclosure .chev .time .cross-filter .drill-bar .show-more-host .readout .date-inputs .project-filter
-  .project-options .mapping-* .save-state .inline-check .dialog-actions .sk-* .gauge-* .chart-*`, plus
+  .project-options .mapping-* .save-state .dialog-actions .sk-* .gauge-* .chart-*`, plus
   every `#id`. These worklog states use `is-` without a `k-` class on the element: `.is-cursor` on
   `tr.day-row`, `.is-hot` on `.tape-seg`, `.is-rising` on `svg.chart`, and the body classes below.
 - Contrast is a hard requirement: text tokens ≥ 4.5:1, `--control` and chart fills ≥ 3:1,
@@ -142,7 +142,8 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
 ### Motion
 
 - **Motion means data.** Something moves only when data arrives or work runs: the readout tween
-  (500 ms), the chart rise, the gauge needle and arc. These run once per render.
+  (500 ms), the chart rise, the gauge pointer and arc. These run once per render. The pointer is a short
+  line across the rim (radius 70–96, `instruments.js`), so it never crosses the figure in the middle.
 - **Two loops only:** the loading sweep (`body.is-loading .chart-section::before`) and the kit skeleton
   pulse (`.k-sk`, first load only). Timers write text or one attribute, never an animation: the `read`
   stamp every 30 s, the tape's now mark every 60 s, the title while digests are pending every 10 s.
@@ -244,7 +245,7 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   `patchDigests()` → `paintDeliveredCell()`, which rewrites only the Delivered cell and the open
   detail's `.detail-delivered` block. Calling `load()` there repaints the table and throws away the
   user's expanded rows, "show more" page and cross-filter mid-generation.
-- **The "Projects worked on" panel ignores the range and project filter.** `loadWindows()` runs at
+- **The "Projects worked on" panel drops a window that repeats the previous one** (same project count and displayed total, in `renderWindows()`), so "Past 2 years" hides until the data is older than a year; `/api/windows` still returns all six. The panel ignores the range and project filter. `loadWindows()` runs at
   start and in `reloadAll()` only; `renderWindows()` re-opens the lists that were open. Its month
   row is 30 days (the "Last 30 days" preset), and the hero's project time sums displayed
   per-project minutes so the two figures agree side by side on that preset.
