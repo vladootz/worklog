@@ -103,7 +103,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
   stroke: var(--accent); stroke-width: 2; stroke-linecap: round;
   transform-origin: 110px 110px; transition: transform var(--t-tick) ease-out;
 }
-.gauge-pivot { fill: var(--accent); }
 .gauge-value { font: 700 30px var(--mono); fill: var(--fg); font-variant-numeric: tabular-nums; }
 .gauge-over { font: 12px var(--mono); fill: var(--busy); }
 #readouts { display: grid; gap: 6px; }

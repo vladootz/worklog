@@ -81,10 +81,10 @@
       label.textContent = `${v}×`;
       svg.appendChild(label);
     }
-    const needle = svgEl('line', { class: 'gauge-needle', x1: 110, y1: 110, x2: 110, y2: 26 });
+    // A pointer across the rim (radius 70 to 96), so it never crosses the figure.
+    const needle = svgEl('line', { class: 'gauge-needle', x1: 110, y1: 40, x2: 110, y2: 14 });
     needle.style.transformOrigin = '110px 110px';
     svg.appendChild(needle);
-    svg.appendChild(svgEl('circle', { class: 'gauge-pivot', cx: 110, cy: 110, r: 3 }));
     svg.appendChild(svgEl('text', { class: 'gauge-value', x: 110, y: 100, 'text-anchor': 'middle' }));
     host.appendChild(svg);
     return svg;
