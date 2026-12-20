@@ -30,10 +30,10 @@ DOM layer are all hand-rolled on purpose.
 | `lib/TimesterExport.php` | Timester sync file: one entry per merged work block, real start/end, `tz` = zone at block start, the day's digest as description, skips projects whose dirs are all `auto = 1`. `sync()` = first day → today + `source: "ai-worklog"`/`through`; `/api/export/timester` always returns it. `skipped()` (same rule, `unmappedIds()`) feeds `/api/export/skipped`, which the Export dialog lists. |
 | `lib/TimesterReplace.php`, `bin/timester-replace` | Rebuild a timester backup so every `ai-worklog` entry equals a fresh export (after renames/client changes). Reads a backup, writes a new file, never touches timester. |
 | `public/index.php` | Front controller. `/api/*` JSON; `/settings` and `/` serve their HTML through `servePage()`, which appends `?v=<mtime>` to every local CSS/JS link (static files get no `Cache-Control` under nginx, and a cached old script once broke the settings grid); everything else static. |
-| `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. `app.js` loads the data and renders the readouts, the filters and the work log. `charts.js` draws the bar chart. `style.css` holds only worklog rules. Both pages link the stylesheets in this order: `/vendor/kit/kit.css`, `/vendor/kit/tokens/worklog.css`, `/style.css`. |
-| `public/instruments.js` | The instruments: the leverage gauge, the readout tween, the rhythm heatmap and one day tape per work-log day. It draws on the `worklog:render` and `worklog:days` events. |
-| `public/fx.js` | Page behaviour on both pages: calm, paused, ambient, the keyboard map, the help dialog, the row cursor, the `read` stamp, the title and the favicon. |
-| `public/vendor/kit/` | A synced copy of the shared UI kit: `kit.css`, the brand files, `kit.js` (not loaded) and the JetBrains Mono font. Never edit it by hand. Change the kit in `~/projects/kit`, then run `bin/kit sync` there. |
+| `public/index.html`, `app.js`, `charts.js`, `style.css` | The dashboard UI. `app.js` loads the data and renders the readouts, the filters and the work log. `charts.js` is the glue over `KitViz.bars`: the bucket kind, the labels, the cross-filter; it keeps the globals `renderChart`, `repaint`, `escHtml`. `style.css` holds only worklog rules. Both pages link the stylesheets in this order: `/vendor/kit/kit.css`, `/vendor/kit/tokens/lume.css`, `/style.css`. |
+| `public/instruments.js` | The worklog side of the instruments: the gauge, the tween and the rhythm are `KitViz.gauge`, `KitViz.tween` and `KitViz.hourCells` + `KitViz.heatmap` with worklog data; the day tapes and the zone maths (`KitViz.clock`) stay here. It draws on the `worklog:render` and `worklog:days` events. |
+| `public/fx.js` | Page behaviour on both pages: `KitFx.init` with the worklog key map and chords (calm, paused, ambient, the help dialog and the dispatcher are the kit's), plus the row cursor, the `read` stamp, the title and the favicon (`KitFx.setIcon`). |
+| `public/vendor/kit/` | A synced copy of the shared UI kit: `kit.css`, `tokens/lume.css` (the one brand of every app), `kit-viz.js` (`KitViz`: bars, line, gauge, heatmap, tween, mount), `kit-fx.js` (`KitFx`: modes, keys, help), `kit.js` (not loaded) and the JetBrains Mono font. Never edit it by hand. Change the kit in `~/projects/kit`, then run `bin/kit sync` there. |
 | `public/settings.html`, `settings.js` | The `/settings` page: tabbed (one tab today — project mappings), built so a new setting is a new panel. The mapping list has four columns; the save state is a full-width line under its row, shown only while it has text; the chips all / unmapped / no client filter the fetched array (`filter`), on top of the search. Self-contained on purpose (no bundler); re-declares `esc`/`announce`/`getJSON`. It also loads `fx.js`. |
 | `ai-worklog.db` | SQLite. Gitignored. Your permanent archive — Claude Code deletes transcripts after `cleanupPeriodDays`. |
 | `_plans/` | Blueprints. Read the newest before starting related work. Never committed: this repository is public. |
@@ -106,23 +106,26 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
 
 - **One accent for chrome, the palette for data.** The chrome uses one warm-lume accent, `--accent`:
   selected chips, focus rings, the gauge, the tapes, the rhythm cells and the chart's mean, weekend and
-  today marks. The chart series use `PALETTE` and `OTHER_COLOR` in `charts.js`. State colours come from
+  today marks. The chart series use `KitViz.PALETTE` and `KitViz.OTHER_COLOR` (`vendor/kit/kit-viz.js`). State colours come from
   the state tokens only (`--busy` for the tape's now mark and the gauge's over-scale note,
   `--danger` for errors).
-- **Tokens.** The 23 brand tokens come from the brand file, `public/vendor/kit/tokens/worklog.css`
-  (in the kit: `dist/tokens/worklog.css`). `style.css` `:root` sets only the worklog tokens `--control`,
-  `--chart-grid` and `--raised`. Never set a brand token in `style.css`; change the brand file in the kit.
+- **Tokens.** The 23 brand tokens come from the brand file, `public/vendor/kit/tokens/lume.css`
+  (in the kit: `dist/tokens/lume.css`; every app shares it). `style.css` `:root` sets only the worklog tokens
+  `--control`, `--chart-grid` and `--raised`, and maps `--k-viz-grid` to `--chart-grid` for the kit chart.
+  Never set a brand token in `style.css`; change the brand file in the kit.
 - **The `k-` class contract.** The kit owns every component with a `k-` class. A modifier is `is-<word>`
   and goes only on an element that also has a `k-` class (`k-chip is-on`, `k-badge is-warn`,
-  `k-btn is-primary`, `k-chip legend-item is-off`). The kit rules sit in CSS layers and `style.css` is
+  `k-btn is-primary`, `k-chip k-legend-item is-off`). The kit rules sit in CSS layers and `style.css` is
   unlayered, so a worklog rule always wins. A new shared component goes into the kit, not into `style.css`.
 - **Worklog-only classes** stay unprefixed in `style.css`: `.skip-link .panel .overview .hero .windows
-  .window .window-* .chart-section .chart-head .chart-row .chart-main .legend .rhythm .rhythm-* .ledger
+  .window .window-* .chart-section .chart-head .chart-row .chart-main .legend .rhythm .ledger
   .table-scroll .day-head .day-tape .tape .tape-* .day-row .detail .detail-inner .detail-delivered
-  .disclosure .chev .time .cross-filter .drill-bar .show-more-host .readout .date-inputs .project-filter
-  .project-options .mapping-* .save-state .dialog-actions .sk-* .gauge-* .chart-*`, plus
-  every `#id`. These worklog states use `is-` without a `k-` class on the element: `.is-cursor` on
-  `tr.day-row`, `.is-hot` on `.tape-seg`, `.is-rising` on `svg.chart`, and the body classes below.
+  .disclosure .chev .time .cross-filter .show-more-host .readout .date-inputs .project-filter
+  .project-options .mapping-* .save-state .dialog-actions .sk-*`, plus every `#id`. The chart parts
+  (`k-viz-*`, `k-legend-*`), the gauge (`k-gauge-*`), the heatmap (`k-heat-*`), the graticule (`k-grat` on
+  `<body>`), the loading sweep (`k-sweep` on the chart card) and the ambient dimming (`k-dim` on the bar, the
+  windows panel and the ledger) are kit classes with kit rules. These worklog states use `is-` without a
+  `k-` class on the element: `.is-cursor` on `tr.day-row`, `.is-hot` on `.tape-seg`, and the body classes below.
 - Contrast is a hard requirement: text tokens ≥ 4.5:1, `--control` and chart fills ≥ 3:1,
   against `--bg`, `--surface` **and** `--raised`. Ratios are recorded in `public/style.css`.
 - `--line` is a decorative hairline only. **Every interactive border uses `--control`.** The kit draws
@@ -143,8 +146,8 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
 
 - **Motion means data.** Something moves only when data arrives or work runs: the readout tween
   (500 ms), the chart rise, the gauge pointer and arc. These run once per render. The pointer is a short
-  line across the rim (radius 70–96, `instruments.js`), so it never crosses the figure in the middle.
-- **Two loops only:** the loading sweep (`body.is-loading .chart-section::before`) and the kit skeleton
+  line across the rim (radius 70–96, `KitViz.gauge`), so it never crosses the figure in the middle.
+- **Two loops only:** the loading sweep (kit rule `.k-page.is-loading .k-sweep::before`) and the kit skeleton
   pulse (`.k-sk`, first load only). Timers write text or one attribute, never an animation: the `read`
   stamp every 30 s, the tape's now mark every 60 s, the title while digests are pending every 10 s.
 - **Reduced motion** (`prefers-reduced-motion: reduce`) stops every animation and transition.
@@ -156,9 +159,9 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
 
 | Class | Set by | Meaning |
 | --- | --- | --- |
-| `calm` | `fx.js`, from `localStorage['worklog.calm'] === '1'` | No graticule, no rise, no sweep, no tween, still favicon. |
-| `ambient` | `fx.js`, after 5 min without pointer, key, wheel or touch input | Dims the bar, the windows panel and the work log to .3. Any input removes it. |
-| `paused` | `fx.js`, on `visibilitychange` | The tab is hidden; animations hold. |
+| `calm` | `kit-fx.js` (`KitFx.init` in `fx.js`), from `localStorage['worklog.calm'] === '1'` | No graticule, no rise, no sweep, no tween, still favicon. |
+| `ambient` | `kit-fx.js`, after 5 min without pointer, key, wheel or touch input | Dims every `.k-dim` (the bar, the windows panel, the work log) to .3. Any input removes it. |
+| `paused` | `kit-fx.js`, on `visibilitychange` | The tab is hidden; animations hold. |
 | `is-loading` | `app.js` `load()` | The three API reads run; the chart sweep runs. |
 | `is-refreshing` | `app.js` `refresh()` | An ingest runs; the hero, chart and table dim. |
 
@@ -175,16 +178,18 @@ Under Laravel Valet the repo serves at **https://worklog.test** with no `serve.s
 
 ### Scripts and globals
 
-The dashboard loads classic scripts in this order: `charts.js`, `app.js`, `instruments.js`, `fx.js`.
-The settings page loads `settings.js`, then `fx.js`. Later scripts use these globals of `app.js`:
-`esc`, `fmtDur`, `reducedMotion`, `announce`, `allDayRows`, `toggleDetail`, `pendingDigests`.
-`charts.js` loads first, so it calls `reducedMotion()` at paint time only. `fx.js` checks that each
-element and global exists, because the settings page has none of the dashboard parts.
+The dashboard loads classic scripts in this order: `vendor/kit/kit-viz.js`, `charts.js`, `app.js`,
+`instruments.js`, `vendor/kit/kit-fx.js`, `fx.js`. The settings page loads `settings.js`,
+`vendor/kit/kit-fx.js`, then `fx.js`. The kit scripts define `KitViz` and `KitFx` and read nothing of
+the app. Later scripts use these globals of `app.js`: `esc`, `fmtDur`, `reducedMotion`, `announce`,
+`allDayRows`, `toggleDetail`, `pendingDigests`, `isoDate`, `isoWeekKey`, `setCrossFilter`. `charts.js` loads
+before `app.js`, so it reads them at paint time only. `fx.js` checks that each element and global exists,
+because the settings page has none of the dashboard parts.
 
 ### Keyboard map
 
-`fx.js` handles every key with one `keydown` listener. The help dialog (`?`) in `public/index.html` is
-the list the user sees; keep it and this map in step.
+`fx.js` hands this map to `KitFx.init` (`keys` and `chords`); the kit runs the one `keydown` listener. The
+help dialog (`?`) in `public/index.html` is the list the user sees; keep it and this map in step.
 
 | Keys | Action |
 | --- | --- |
@@ -212,9 +217,9 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
 
 ## Gotchas
 
-- **`assignSlots()` in `charts.js` must stay bounded.** It probes for a free palette slot; an
+- **`assignSlots()` in the kit's `kit-viz.js` must stay bounded.** It probes for a free palette slot; an
   unbounded loop there freezes the browser tab the moment the series count reaches
-  `PALETTE.length`. This has already happened once.
+  `PALETTE.length`. This has already happened once, in the old `charts.js`.
 - **Displayed totals must reconcile.** Summing raw seconds for a group while each row rounds
   independently produces headers that disagree with the rows beneath them. Use
   `displayedMinutes()` / `fmtMins()`.
@@ -302,19 +307,20 @@ open. A `g` chord waits one second. On `/settings` only `g s`, `g m`, `?` and `E
   every 4 min for up to 30 min after the last turn. `PiSource` adds their tokens and cost but makes
   no event of them; as events they stretched an idle session's blocks. Re-ingest pi after a rule
   change: delete its `ingest_state` rows (`path LIKE '<home>/.pi/agent/sessions/%'`).
-- **The chart has one Tab stop.** `svg.chart` has `tabindex="0"`; every `.seg` has `tabindex="-1"` and the
-  arrow keys move focus between them (a roving tabindex). Never give a segment `tabindex="0"`: every bar
+- **The chart has one Tab stop.** `svg.k-viz` has `tabindex="0"`; every `.k-viz-seg` has `tabindex="-1"` and the
+  arrow keys move focus between them (a roving tabindex, in `KitViz.bars`). Never give a segment `tabindex="0"`: every bar
   becomes a Tab stop. Focus on the svg goes on to the last focused segment, except on Shift+Tab out of a
   segment, where that jump would trap the keyboard.
 - **The tape draws in the day's zone.** `drawTapes()` places each block at its hour and minute in the
   tape's `data-tz` (the day's `tz` from `/api/days`), never in the browser's zone. The rhythm heatmap uses
   each row's `tz` the same way. With the browser's zone, a travel day draws at the wrong hours.
-- **`is-rising` only on data arrival.** Only `renderChart()` calls `paintChart({ rise: true })`.
-  `repaint()` (legend toggle, drill in and out) does not, or the chart jumps on every click. Calm and
-  reduced motion skip the rise too.
+- **`is-rising` only on data arrival.** Only `renderChart()` asks the kit for the rise (`KitViz.bars` with
+  `rise: true`, then `handle.update(data, true, opts)`). The kit's `repaint()` (legend toggle, drill in and out)
+  does not, or the chart jumps on every click. Calm and reduced motion skip the rise too. An update keeps the
+  drill and the hidden series, as the old `chartState` did.
 - **The readout tween keeps the previous value by position.** `renderHero()` rebuilds the `#readouts`
-  elements on every render, so a value kept per element always starts from 0. `tweenNums()` keeps the
-  last target per readout position in `lastValues` and ends on the exact text that `app.js` wrote.
+  elements on every render, so a value kept per element always starts from 0. `KitViz.tween` keeps the
+  last target per readout position per host and ends on the exact text that `app.js` wrote.
 - **`PiSource` reads only `settings.json` `sessionDir`**, not `PI_CODING_AGENT_SESSION_DIR`: ingest
   runs from `bin/worklog` and the web Refresh button, which do not get your shell's environment.
 
