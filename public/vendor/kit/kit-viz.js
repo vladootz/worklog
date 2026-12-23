@@ -9,6 +9,7 @@
 // hourCells(intervals)   epochs to the 168 weekday x hour cells
 // clock(epoch, tz)       weekday, hour, minute, second in a zone
 // mount(root)            draws every [data-kviz] from its JSON script child
+// Styles go through the CSSOM, never a style attribute: a strict style-src blocks the attribute.
 (() => {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -253,7 +254,8 @@
     buckets.forEach((bucket, bi) => {
       const x = padL + step * bi + (step - barW) / 2;
       let cursor = padT + plotH;
-      const group = svgEl('g', { class: 'k-viz-bucket', style: `--i:${bi}` });
+      const group = svgEl('g', { class: 'k-viz-bucket' });
+      group.style.setProperty('--i', bi);
       svg.appendChild(group);
       const segs = series.map(s => ({ s, v: s.values[bucket] || 0 })).filter(s => s.v > 0).sort((a, b) => b.v - a.v);
       segs.forEach((seg, k) => {
@@ -415,8 +417,9 @@
       btn.setAttribute('aria-pressed', String(!off));
       const share = s.id === -1 && folded.foldedShare
         ? ` — ${folded.foldedCount} ${h.o.itemsName} · ${Math.round(folded.foldedShare * 100)}%` : '';
-      btn.innerHTML = `<span class="k-legend-swatch" style="background:${colorOf(s)}" aria-hidden="true"></span>` +
+      btn.innerHTML = '<span class="k-legend-swatch" aria-hidden="true"></span>' +
         `<span class="k-legend-name">${esc(s.name)}${esc(share)}</span>`;
+      btn.querySelector('.k-legend-swatch').style.background = colorOf(s);
       btn.addEventListener('click', () => {
         if (h.hidden.has(s.id)) h.hidden.delete(s.id); else h.hidden.add(s.id);
         h.repaint();
@@ -522,8 +525,13 @@
       series.forEach((s, i) => {
         const item = document.createElement('span');
         item.className = 'k-chip k-legend-item';
-        const sw = `<span class="k-legend-swatch ${DASH[s.dash ?? i % 3] || ''}" style="${s.color ? `color:${esc(s.color)};` : ''}${s.color && !(s.dash ?? i % 3) ? `background:${esc(s.color)}` : ''}" aria-hidden="true"></span>`;
-        item.innerHTML = `${sw}<span class="k-legend-name">${esc(s.name)}</span>`;
+        const dash = DASH[s.dash ?? i % 3] || '';
+        item.innerHTML = `<span class="k-legend-swatch ${dash}" aria-hidden="true"></span><span class="k-legend-name">${esc(s.name)}</span>`;
+        if (s.color) {
+          const sw = item.querySelector('.k-legend-swatch');
+          sw.style.color = s.color;
+          if (!dash) sw.style.background = s.color;
+        }
         o.legend.appendChild(item);
       });
     }
