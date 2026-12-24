@@ -111,6 +111,9 @@
   .k-tab:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
   .k-btn.is-primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
   .k-btn.is-primary:hover { background: color-mix(in srgb, var(--accent) 85%, var(--fg)); border-color: color-mix(in srgb, var(--accent) 85%, var(--fg)); }
+  .k-btn:disabled { color: var(--muted); border-color: var(--line); opacity: .45; cursor: default; }
+  .k-btn.is-icon { display: inline-grid; place-items: center; width: 26px; height: 24px; padding: 0; vertical-align: middle; }
+  .k-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
   .k-sk { display: block; border-radius: var(--radius); background: color-mix(in srgb, var(--fg) 7%, transparent); animation: k-pulse 1.4s ease-in-out infinite; }
   .k-tip { position: fixed; z-index: 20; pointer-events: none; max-width: 280px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-hover); border-radius: var(--radius); padding: 6px 10px; font-family: var(--mono); font-size: 12px; line-height: 1.4; box-shadow: 0 4px 12px var(--backdrop); }
   .k-stepper { display: inline-flex; }
