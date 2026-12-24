@@ -114,6 +114,19 @@
   .k-btn:disabled { color: var(--muted); border-color: var(--line); opacity: .45; cursor: default; }
   .k-btn.is-icon { display: inline-grid; place-items: center; width: 26px; height: 24px; padding: 0; vertical-align: middle; }
   .k-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+  .k-btn.is-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+  .k-btn.is-danger:hover { border-color: var(--danger); }
+  .k-confirm { --k-confirm-pad: 6px; max-width: min(340px, calc(100vw - 16px)); padding: var(--k-confirm-pad); border: 1px solid var(--line-hover); border-radius: var(--radius); background: var(--surface); color: var(--fg); font-size: 13px; line-height: 1.4; box-shadow: 0 8px 24px var(--backdrop); }
+  .k-confirm-text { margin: 2px 4px 8px; }
+  .k-confirm-acts { display: flex; gap: 6px; align-items: flex-end; }
+  .k-confirm.is-end .k-confirm-acts { justify-content: flex-end; }
+  @supports (position-area: bottom) {
+    .k-confirm { inset: auto; margin: 6px 8px; position-area: bottom span-all; position-try-fallbacks: flip-block; }
+    .k-confirm.is-inplace { position-anchor: auto; position-area: none; position-try-fallbacks: none; margin: 0; width: fit-content; justify-self: start; bottom: calc(anchor(bottom) - var(--k-confirm-pad) - 1px); left: calc(anchor(left) - var(--k-confirm-pad) - 1px); right: 8px; }
+    .k-confirm.is-inplace.is-end { justify-self: end; left: 8px; right: calc(anchor(right) - var(--k-confirm-pad) - 1px); }
+  }
+  .k-confirm.is-inplace:popover-open .k-confirm-yes { animation: k-arm 400ms step-end both; }
+  @keyframes k-arm { from { pointer-events: none; opacity: .45; } }
   .k-sk { display: block; border-radius: var(--radius); background: color-mix(in srgb, var(--fg) 7%, transparent); animation: k-pulse 1.4s ease-in-out infinite; }
   .k-tip { position: fixed; z-index: 20; pointer-events: none; max-width: 280px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-hover); border-radius: var(--radius); padding: 6px 10px; font-family: var(--mono); font-size: 12px; line-height: 1.4; box-shadow: 0 4px 12px var(--backdrop); }
   .k-stepper { display: inline-flex; }
@@ -194,6 +207,8 @@
     .k-ring { opacity: 1; }
     .k-chip, .k-field, .k-row, .k-card, .k-btn, .k-details-inner, .k-tab { transition: none !important; }
     .k-page *, .k-page *::before, .k-page *::after { animation: none !important; transition: none !important; }
+    /* a safety pause, not motion */
+    .k-page .k-confirm.is-inplace:popover-open .k-confirm-yes { animation: k-arm 400ms step-end both !important; }
   }
 }
 @layer k.utilities {
